@@ -61,3 +61,28 @@ async def test_statement_is_saved_without_channel(monkeypatch):
     event.assert_awaited_once()
     assert "No statement channel" in message.answer.await_args.args[0]
     state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_missile_activity_is_recorded_before_player_confirmation(monkeypatch):
+    order = []
+
+    async def fire(*_args):
+        order.append("fire")
+        return True, "fired"
+
+    async def record_event(*_args):
+        order.append("event")
+
+    async def answer(*_args, **_kwargs):
+        order.append("answer")
+
+    monkeypatch.setattr(main, "mycountry", AsyncMock(return_value="ایران"))
+    monkeypatch.setattr(main.db, "fire_missiles", fire)
+    monkeypatch.setattr(main.db, "log_event", record_event)
+    monkeypatch.setattr(main.db, "barracks", AsyncMock(return_value="barracks"))
+    monkeypatch.setattr(main, "later", lambda coroutine: coroutine.close())
+    message = SimpleNamespace(text="2", from_user=SimpleNamespace(id=123), answer=answer)
+    state = SimpleNamespace(get_data=AsyncMock(return_value={"unit": "Shahab-3", "target": "عراق", "point": "test"}), clear=AsyncMock())
+    await main.mc_do(message, state)
+    assert order == ["fire", "event", "answer"]

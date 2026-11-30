@@ -467,7 +467,7 @@ async def build_unit(c,name):
         await db.execute("INSERT INTO c_units VALUES (?,?,?) ON CONFLICT(country,unit) DO UPDATE SET qty=qty+?",(c,name,u["batch"],u["batch"])); await db.commit()
     kind = "یک گردان" if u["batch"]==5 else ("یک بسته" if u["batch"]==10 else "یک واحد")
     return True,f"{kind} {name} ساخته شد و هزینه کامل کسر گردید."
-async def fire_missiles(c,unit,cnt):
+async def fire_missiles(c,unit,cnt,target=None,point=None):
     if not isinstance(cnt, int) or cnt <= 0:
         return False,"تعداد موشک باید عدد صحیح مثبت باشد"
     unit_data = (await units_map(c)).get(unit)
@@ -483,7 +483,17 @@ async def fire_missiles(c,unit,cnt):
         cur2 = await db.execute("SELECT money FROM c_state WHERE country=?",(c,))
         if (await cur2.fetchone())[0] < cost: return False,f"هزینه شلیک کافی نیست. نیاز: {cost:,.0f} دلار"
         await db.execute("UPDATE c_state SET money=money-? WHERE country=?",(cost,c))
-        await db.execute("UPDATE c_units SET qty=qty-? WHERE country=? AND unit=?",(cnt,c,unit)); await db.commit()
+        await db.execute("UPDATE c_units SET qty=qty-? WHERE country=? AND unit=?",(cnt,c,unit))
+        if target is not None and point is not None:
+            await db.execute(
+                "INSERT INTO war_events (attacker,defender,etype,details,channel) VALUES (?,?,?,?,?)",
+                (c, target, "missile", f"{unit} x{cnt} @{point}", "main"),
+            )
+            await db.execute(
+                "INSERT INTO event_logs (etype,details,country,imp) VALUES (?,?,?,?)",
+                ("missile", f"{c} به {point} ({target}) [{cnt}x {unit}]", c, "high"),
+            )
+        await db.commit()
     return True,f"{cnt} موشک {unit} شلیک شد. هزینه شلیک: {cost:,.0f} دلار"
 async def get_oil_price():
     async with _db() as db:
@@ -1001,6 +1011,21 @@ async def del_log(i):
 async def log_war(a,d,t,det,ch,forces=""):
     async with _db() as db:
         await db.execute("INSERT INTO war_events (attacker,defender,etype,details,channel,forces) VALUES (?,?,?,?,?,?)",(a,d,t,det,ch,forces)); await db.commit()
+async def record_march(country, march_type, origin, destination, arrival, forces):
+    async with _db(write=True) as connection:
+        await connection.execute(
+            "INSERT INTO war_events (attacker,defender,etype,details,channel,forces) VALUES (?,?,?,?,?,?)",
+            (country, destination, f"march_{march_type}", f"{origin}->{destination}@{arrival}", "news", forces),
+        )
+        await connection.execute(
+            "INSERT INTO event_logs (etype,details,country,imp) VALUES (?,?,?,?)",
+            ("march", f"{country} ({march_type}) به {destination} ساعت {arrival}", country, "high"),
+        )
+        await connection.execute(
+            "INSERT INTO event_logs (etype,details,country,imp) VALUES (?,?,?,?)",
+            ("army", f"{country} | نیروهای اعزامی لشکرکشی به {destination}:\n{forces}", country, "normal"),
+        )
+        await connection.commit()
 async def add_custom_unit(v):
     values = tuple(v)
     if len(values) == 13:

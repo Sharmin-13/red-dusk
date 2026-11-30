@@ -85,6 +85,37 @@ async def test_barracks_escapes_equipment_names_for_telegram_html(database):
 
 
 @pytest.mark.asyncio
+async def test_missile_debit_and_war_record_are_atomic(database):
+    await db.set_units("ایران", "Shahab-3", 3)
+    money_before = (await db.get_state("ایران"))[0]
+    ok, _ = await db.fire_missiles("ایران", "Shahab-3", 1, "عراق", "test point")
+    assert ok
+    assert await db.get_unit_qty("ایران", "Shahab-3") == 2
+    assert (await db.get_state("ایران"))[0] < money_before
+    assert await scalar(database, "SELECT COUNT(*) FROM war_events WHERE etype='missile'") == 1
+    assert await scalar(database, "SELECT COUNT(*) FROM event_logs WHERE etype='missile'") == 1
+
+    async with aiosqlite.connect(database) as connection:
+        await connection.execute(
+            "CREATE TRIGGER fail_missile_log BEFORE INSERT ON war_events BEGIN SELECT RAISE(ABORT, 'log failed'); END"
+        )
+        await connection.commit()
+    balance = (await db.get_state("ایران"))[0]
+    with pytest.raises(aiosqlite.IntegrityError):
+        await db.fire_missiles("ایران", "Shahab-3", 1, "عراق", "second point")
+    assert await db.get_unit_qty("ایران", "Shahab-3") == 2
+    assert (await db.get_state("ایران"))[0] == balance
+
+
+@pytest.mark.asyncio
+async def test_march_records_commit_together(database):
+    await db.record_march("ایران", "land", "Tehran", "Baghdad", "18:00", "2 battalions")
+    assert await scalar(database, "SELECT COUNT(*) FROM war_events WHERE etype='march_land'") == 1
+    assert await scalar(database, "SELECT COUNT(*) FROM event_logs WHERE etype='march'") == 1
+    assert await scalar(database, "SELECT COUNT(*) FROM event_logs WHERE etype='army'") == 1
+
+
+@pytest.mark.asyncio
 async def test_trade_settles_once_and_checks_both_balances(database):
     seller, buyer = "ایران", "عراق"
     seller_before = await db.get_state(seller)

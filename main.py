@@ -90,28 +90,6 @@ async def safe_send(cb, text, kb=None):
         try: await cb.message.answer(p, reply_markup=(kb if i==0 else None))
         except Exception: pass
 
-async def chan_send(key, txt, vid=None):
-    ch = CHANNELS.get(key)
-    if not ch or not bot: return False
-    try:
-        if vid: await bot.send_video(ch, vid, caption=txt, parse_mode="HTML")
-        else: await bot.send_message(ch, txt, parse_mode="HTML")
-        return True
-    except Exception:
-        try:
-            await bot.send_message(ch, txt, parse_mode="HTML"); return True
-        except Exception:
-            return False
-async def notify_admins(txt):
-    for aid in await db.admin_ids():
-        try: await bot.send_message(aid, txt, parse_mode="HTML")
-        except Exception: pass
-async def _after_missile(txt, vid, c, d):
-    await chan_send("main", txt, vid)
-    await notify_admins(f"🔔 {c} حمله موشکی به {d['target']}.")
-async def _after_march(pub, vid, c, d, forces):
-    await chan_send("news", pub, vid)
-    await notify_admins(f"🔒 <b>لشکرکشی {c}</b> به {d['dst']}\n🪖 نیروهای اعزامی:\n{forces}")
 async def _after_tweet(m, full):
     ch = CHANNELS.get("tweet")
     if not ch or not bot: return
@@ -795,8 +773,12 @@ async def mc_do(m: Message, state: FSMContext):
     cnt = parse_num(m.text)
     if cnt is None or cnt <= 0: await m.answer("❌ عدد صحیح مثبت بنویس. / Enter a positive integer.", reply_markup=ckb()); return
     c = await mycountry(m.from_user.id)
-    ok,msg = await db.fire_missiles(c, d["unit"], cnt)
+    ok,msg = await db.fire_missiles(c, d["unit"], cnt, d.get("target", ""), d.get("point", ""))
     if not ok: await m.answer(f"❌ {msg}", reply_markup=pk(m)); await state.clear(); return
+    try:
+        await db.log_event("army", f"{c} | " + (await db.barracks(c)), c)
+    except Exception:
+        LOGGER.exception("Could not save optional barracks snapshot after committed strike")
     await m.answer(f"✅ {msg}", reply_markup=pk(m)); await state.clear()
     later(publish_missile(c, d, cnt))
 
@@ -814,9 +796,6 @@ async def publish_missile(c, d, cnt):
         if not ok:
             try: await bot.send_message(CHANNELS["main"], txt, parse_mode="HTML")
             except Exception as e: print(f"⚠️ main: {e}")
-    await db.log_war(c, d.get("target",""), "missile", f"{d['unit']} x{cnt} @{d.get('point','')}", "main")
-    await db.log_event("missile", f"{c} به {d.get('point','')} ({d.get('target','')}) [{cnt}x {d['unit']}]", c, "high")
-    await db.log_event("army", f"{c} | " + (await db.barracks(c)), c)
     aids = await db.admin_ids()
     if aids: await asyncio.gather(*[notify_admin(a, f"🔔 {c} حمله موشکی به {d.get('target','')}.") for a in aids])
 
@@ -878,6 +857,7 @@ async def march_forces(m: Message, state: FSMContext):
     who = f"@{m.from_user.username}" if m.from_user.username else (m.from_user.full_name or "—")
     src = html.escape(str(d.get('src',''))); dst = html.escape(str(d.get('dst',''))); hr = html.escape(str(d.get('hr','')))
     pub = f"🪖 <b>لشکرکشی {names[mt]}</b>\n{names[mt]} کشور <b>{c}</b> پکت <b>{d.get('pact','')}</b> از <b>{src}</b> به <b>{dst}</b> حرکت کرد و ساعت <b>{hr}</b> می‌رسد.\n👤 فرمانده: {html.escape(who)}"
+    await db.record_march(c, mt, d.get("src", ""), d.get("dst", ""), d.get("hr", ""), forces_txt)
     await m.answer(await localized(m, "✅ لشکرکشی اعلام شد.\n🔒 نیروهای اعزامی فقط برای ادمین ثبت شد.", "✅ Deployment announced.\n🔒 The force manifest was recorded for administrators only."), reply_markup=pk(m))
     await state.clear()
     later(publish_march(c, mt, sk, names[mt], d, pub, forces_txt))
@@ -901,12 +881,9 @@ async def publish_march(c, mt, sk, name, d, pub, forces_txt):
             except Exception:
                 try: await bot.send_message(CHANNELS["news"], pub)
                 except Exception as e: print(f"⚠️ news: {e}")
-    await db.log_war(c, d.get("dst",""), f"march_{mt}", f"{d.get('src','')}->{d.get('dst','')}@{d.get('hr','')}", "news", forces=forces_txt)
-    await db.log_event("march", f"{c} ({name}) به {d.get('dst','')} ساعت {d.get('hr','')}", c, "high")
-    await db.log_event("army", f"{c} | نیروهای اعزامی لشکرکشی به {d.get('dst','')}:\n{forces_txt}", c)
     aids = await db.admin_ids()
     if aids:
-        await asyncio.gather(*[notify_admin(a, f"🔒 <b>لشکرکشی {c}</b> به {d.get('dst','')}\n🪖 نیروهای اعزامی:\n{html.escape(forces_txt)}") for a in aids])
+        await asyncio.gather(*[notify_admin(a, f"🔒 <b>لشکرکشی {c}</b> به {html.escape(str(d.get('dst', '')))}\n🪖 نیروهای اعزامی:\n{html.escape(forces_txt)}") for a in aids])
 
 @dp.message(F.text=="🤝 دیپلماسی")
 async def pdiplo(m: Message):
