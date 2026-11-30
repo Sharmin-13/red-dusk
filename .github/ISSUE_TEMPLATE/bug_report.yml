@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible RED DUSK problem without private player data.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic data. Do not paste a token, proxy credential, live database, registration code, or player ID. Security issues belong in a private report under SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "v1.0.0 or short commit hash"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: "List the exact menu actions and synthetic values."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where it happened
+      options:
+        - Private chat
+        - Group
+        - Channel announcement
+        - Database/test only
+    validations:
+      required: true

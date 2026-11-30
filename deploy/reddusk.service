@@ -1,0 +1,21 @@
+[Unit]
+Description=RED DUSK Telegram strategy bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=reddusk
+Group=reddusk
+WorkingDirectory=/opt/reddusk
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/reddusk/.venv/bin/python /opt/reddusk/main.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/reddusk/data /opt/reddusk/logs
+
+[Install]
+WantedBy=multi-user.target
