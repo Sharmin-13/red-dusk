@@ -649,10 +649,20 @@ async def bm_b(cb: CallbackQuery):
         await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
     b = await db.get_builds(c); co = await db.get_country(c)
     await delmsg(cb)
-    await cb.message.answer(f"🏭 <b>ساختمان‌های {c}</b>\n🏭 پالایشگاه: {b.get('refinery',0)}/{co[3]}\n🪨 فولاد: {b.get('steel',0)}/{co[4]}\n⚙️ آلومینیوم: {b.get('aluminum',0)}/{co[5]}\n✈️ هوانوردی: {b.get('aviation',0)}/5\n🏦 بانک: {b.get('bank',0)}/5", parse_mode="HTML", reply_markup=ikb2([
-        (f"🏭 پالایشگاه {b.get('refinery',0)}","up_refinery"),(f"🪨 فولاد {b.get('steel',0)}","up_steel"),
-        (f"⚙️ آلومینیوم {b.get('aluminum',0)}","up_aluminum"),
-        (f"✈️ هوانوردی {b.get('aviation',0)}","up_aviation"),(f"🏦 بانک {b.get('bank',0)}","up_bank"),("↩️ برگشت","bk_build")]))
+    en = await language_of(cb) == "en"
+    labels = (
+        {"refinery":"Oil Refinery", "steel":"Steel Complex", "aluminum":"Aluminum Works", "engineer":"Engineering School", "aviation":"Aviation Academy", "bank":"Central Bank"}
+        if en else
+        {"refinery":"پالایشگاه", "steel":"فولاد", "aluminum":"آلومینیوم", "engineer":"دانشکده مهندسی", "aviation":"هوانوردی", "bank":"بانک"}
+    )
+    icons = {"refinery":"🏭", "steel":"🪨", "aluminum":"⚙️", "engineer":"🧑‍🔧", "aviation":"✈️", "bank":"🏦"}
+    caps = {"refinery":co[3], "steel":co[4], "aluminum":co[5], "engineer":5, "aviation":5, "bank":5}
+    keys = ("refinery", "steel", "aluminum", "engineer", "aviation", "bank")
+    lines = [f"{icons[key]} {labels[key]}: {b.get(key, 0)}/{caps[key]}" for key in keys]
+    title = "Buildings" if en else "ساختمان‌های"
+    pairs = [(f"{icons[key]} {labels[key]} {b.get(key, 0)}", f"up_{key}") for key in keys]
+    pairs.append(("↩️ Back" if en else "↩️ برگشت", "bk_build"))
+    await cb.message.answer(f"🏭 <b>{title} {c}</b>\n" + "\n".join(lines), parse_mode="HTML", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("up_"))
 async def up_do(cb: CallbackQuery):
