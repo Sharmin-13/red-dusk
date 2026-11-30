@@ -207,6 +207,30 @@ async def localized(update, fa: str, en: str) -> str:
     return fa if await language_of(update) == "fa" else en
 
 
+DB_MESSAGES_EN = {
+    "نیاز به بانک لول 2": "A level-2 bank is required.",
+    "کشور یافت نشد": "Country not found.",
+    "وام قبلی باز نشده": "An earlier loan is still active.",
+    "وام 100 میلیون دلار دریافت شد. بازپرداخت 50 میلیون در هر نوبت.": "You received a $100M loan. $50M will be repaid each turn.",
+    "ترید یافت نشد": "Trade not found.",
+    "این ترید قبلاً بسته شده است": "This trade is already closed.",
+    "منبع نامعتبر است": "Invalid resource.",
+    "طرف این ترید نیستی": "You are not a party to this trade.",
+    "منابع کشور پیشنهاددهنده کافی نیست": "The offering country has insufficient resources.",
+    "منابع کشور طرف مقابل کافی نیست": "The other country has insufficient resources.",
+    "ترید تکمیل و منابع جابه‌جا شد": "Trade completed and resources transferred.",
+    "تایید شد. منتظر تایید طرف مقابل": "Confirmed. Awaiting the other country's confirmation.",
+    "کشور ثبت نشده است": "No country is registered.",
+    "آگهی وجود ندارد": "Listing not found.",
+    "نمی‌توانی از خودت بخری": "You cannot buy your own listing.",
+    "پول کافی نیست": "Insufficient funds.",
+}
+
+
+async def localized_db_message(update, message: str) -> str:
+    return DB_MESSAGES_EN.get(message, message) if await language_of(update) == "en" else message
+
+
 async def player_menu(update):
     return PLAYER_MENUS[await language_of(update)]
 
@@ -893,7 +917,7 @@ async def pdiplo(m: Message):
 @dp.callback_query(F.data=="dm_l")
 async def dm_l(cb: CallbackQuery):
     ok,msg = await db.take_loan(await mycountry(cb.from_user.id))
-    await cb.message.answer(("✅ " if ok else "❌ ")+msg, reply_markup=pk(cb)); await cans(cb)
+    await cb.message.answer(("✅ " if ok else "❌ ")+await localized_db_message(cb, msg), reply_markup=pk(cb)); await cans(cb)
 @dp.callback_query(F.data=="dm_w")
 async def dm_w(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
@@ -990,12 +1014,17 @@ async def tga2_do(m: Message, state: FSMContext):
 async def dm_p(cb: CallbackQuery):
     c = await mycountry(cb.from_user.id); trs = await db.pending_trades(c)
     await delmsg(cb)
-    if not trs: await cb.message.answer("معلق نیست.", reply_markup=pk(cb)); await cans(cb); return
+    en = await language_of(cb) == "en"
+    if not trs: await cb.message.answer("No pending trades." if en else "معلق نیست.", reply_markup=pk(cb)); await cans(cb); return
     for t in trs:
         btns = []
-        if (t[1]==c and not t[7]) or (t[2]==c and not t[8]): btns.append(("✅ تایید", f"tc_{t[0]}"))
-        btns.append(("❌ لغو", f"tx_{t[0]}"))
-        await cb.message.answer(f"ترید #{t[0]}\n{t[1]} به {t[2]}\nمی‌دهد {fmt(t[4])} {t[3]} | می‌گیرد {fmt(t[6])} {t[5]}\nتایید {t[1]}: {'✅' if t[7] else '❌'} | تایید {t[2]}: {'✅' if t[8] else '❌'}", reply_markup=ikb2(btns))
+        if (t[1]==c and not t[7]) or (t[2]==c and not t[8]): btns.append(("✅ Confirm" if en else "✅ تایید", f"tc_{t[0]}"))
+        btns.append(("❌ Cancel" if en else "❌ لغو", f"tx_{t[0]}"))
+        if en:
+            text = f"Trade #{t[0]}\n{db.country_label(t[1], 'en')} → {db.country_label(t[2], 'en')}\nGives {fmt(t[4])} {t[3]} | receives {fmt(t[6])} {t[5]}\nConfirmed by {db.country_label(t[1], 'en')}: {'✅' if t[7] else '❌'} | {db.country_label(t[2], 'en')}: {'✅' if t[8] else '❌'}"
+        else:
+            text = f"ترید #{t[0]}\n{t[1]} به {t[2]}\nمی‌دهد {fmt(t[4])} {t[3]} | می‌گیرد {fmt(t[6])} {t[5]}\nتایید {t[1]}: {'✅' if t[7] else '❌'} | تایید {t[2]}: {'✅' if t[8] else '❌'}"
+        await cb.message.answer(text, reply_markup=ikb2(btns))
     await cans(cb)
 @dp.callback_query(F.data.startswith("tc_"))
 async def tc_do(cb: CallbackQuery):
@@ -1017,42 +1046,33 @@ async def tc_do(cb: CallbackQuery):
                 tg_fc = meta_fc[1]
                 tg_tc = meta_tc[1]
 
-                # ساخت متن بدون مشکل Escape
-                NL = chr(10) # New Line Character
-                txt_success = (
-                    "✅ <b>ترید #" + str(tid) + " تکمیل شد!</b>" + NL +
-                    "" + NL +
-                    "🔄 تبادل:" + NL +
-                    fmt(fv) + " " + fg + " ⇄ " + fmt(tv) + " " + tg_col + NL +
-                    "" + NL +
-                    "📦 منابع جابه‌جا شدند."
-                )
-
-                if tg_fc:
-                    try: await bot.send_message(tg_fc, txt_success, parse_mode="HTML")
-                    except Exception: pass
-
-                if tg_tc:
-                    try: await bot.send_message(tg_tc, txt_success, parse_mode="HTML")
+                for recipient in {tg_fc, tg_tc} - {None}:
+                    en = await db.get_language(recipient) == "en"
+                    title = f"Trade #{tid} completed!" if en else f"ترید #{tid} تکمیل شد!"
+                    exchange = "Exchange" if en else "تبادل"
+                    result = "Resources transferred." if en else "منابع جابه‌جا شدند."
+                    notice = f"✅ <b>{title}</b>\n\n🔄 {exchange}:\n{fmt(fv)} {fg} ⇄ {fmt(tv)} {tg_col}\n\n📦 {result}"
+                    try: await bot.send_message(recipient, notice, parse_mode="HTML")
                     except Exception: pass
 
         except Exception as e:
             print(f"⚠️ Trade Notify Error: {e}")
 
-    await cb.message.answer(("✅ " if ok else "❌ ") + msg, reply_markup=pk(cb))
+    await cb.message.answer(("✅ " if ok else "❌ ") + await localized_db_message(cb, msg), reply_markup=pk(cb))
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("tx_"))
 async def tx_do(cb: CallbackQuery):
     c = await mycountry(cb.from_user.id)
     ok = await db.cancel_trade(int(cb.data[3:]), c)
-    await cb.message.answer("✅ لغو شد" if ok else "❌", reply_markup=pk(cb)); await cans(cb)
+    await cb.message.answer(await localized(cb, "✅ لغو شد" if ok else "❌ لغو نشد.", "✅ Cancelled." if ok else "❌ Could not cancel this trade."), reply_markup=pk(cb)); await cans(cb)
 @dp.callback_query(F.data=="dm_m")
 async def dm_m(cb: CallbackQuery):
     lis = await db.list_market()
-    pairs = [(f"{u} {fmt(p)}$ [{s}]", f"buy_{i}") for i,s,u,q,p in lis] + [("➕ آگهی فروش","sell_new")]
+    en = await language_of(cb) == "en"
+    pairs = [(f"{u} × {q} {fmt(p)}$ [{db.country_label(s, 'en') if en else s}]", f"buy_{i}") for i,s,u,q,p in lis] + [("➕ Sell equipment" if en else "➕ آگهی فروش","sell_new")]
     await delmsg(cb)
-    await cb.message.answer("🛒 بازار سیاه:", reply_markup=ikb2(pairs+[("↩️ برگشت","bk_diplo")])); await cans(cb)
+    await cb.message.answer("🛒 Market:" if en else "🛒 بازار سیاه:", reply_markup=ikb2(pairs+[("↩️ Back" if en else "↩️ برگشت","bk_diplo")])); await cans(cb)
 @dp.callback_query(F.data=="sell_new")
 async def sell_new(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
@@ -1068,21 +1088,22 @@ async def sell_new(cb: CallbackQuery, state: FSMContext):
 @dp.callback_query(F.data.startswith("sl_"))
 async def sl_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(unit=cb.data[3:])
-    await cb.message.answer("تعداد و قیمت (مثال: 5 1000000):", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "تعداد و قیمت (مثال: 5 1000000):", "Quantity and price (example: 5 1000000):"), reply_markup=ckb())
     await state.set_state(P.lq); await cans(cb)
 @dp.message(P.lq)
 async def lq_do(m: Message, state: FSMContext):
     d = await state.get_data()
     parts = (m.text or "").split()
-    if len(parts) < 2: await m.answer("❌ فرمت: تعداد قیمت", reply_markup=ckb()); return
+    if len(parts) != 2: await m.answer(await localized(m, "❌ فرمت: تعداد قیمت", "❌ Format: quantity price"), reply_markup=ckb()); return
     q = parse_num(parts[0]); p = parse_float(parts[1])
     if q is None or p is None or q <= 0 or p <= 0: await m.answer("❌ تعداد و قیمت باید مثبت باشند. / Quantity and price must be positive.", reply_markup=ckb()); return
     ok = await db.add_listing(await mycountry(m.from_user.id), d["unit"], q, p)
-    await m.answer("✅ آگهی ثبت شد." if ok else "❌ موجودی کافی نیست.", reply_markup=pk(m)); await state.clear()
+    await m.answer(await localized(m, "✅ آگهی ثبت شد." if ok else "❌ موجودی کافی نیست.", "✅ Listing created." if ok else "❌ Insufficient equipment."), reply_markup=pk(m)); await state.clear()
 @dp.callback_query(F.data.startswith("buy_"))
 async def buy_do(cb: CallbackQuery):
     r = await db.buy(await mycountry(cb.from_user.id), int(cb.data[4:]))
-    await cb.message.answer("✅ خرید شد." if r is True else f"❌ {r}", reply_markup=pk(cb)); await cans(cb)
+    result = await localized(cb, "✅ خرید شد.", "✅ Purchased.") if r is True else f"❌ {await localized_db_message(cb, r)}"
+    await cb.message.answer(result, reply_markup=pk(cb)); await cans(cb)
 
 @dp.message(F.text=="🎮 مدیریت بازی")
 async def agame(m: Message):
@@ -1095,48 +1116,59 @@ async def agame(m: Message):
 @dp.callback_query(F.data=="ag_c")
 async def ag_c(cb: CallbackQuery):
     await delmsg(cb)
-    await cb.message.answer("کشور:", reply_markup=ikb2([(c, f"gc_{c}") for c in await db.all_countries()]+[("↩️ برگشت","am_game")])); await cans(cb)
+    lang = await language_of(cb)
+    await cb.message.answer("Country:" if lang == "en" else "کشور:", reply_markup=ikb2([(db.country_label(c, lang), f"gc_{c}") for c in await db.all_countries()]+[("↩️ Back" if lang == "en" else "↩️ برگشت","am_game")])); await cans(cb)
 @dp.callback_query(F.data.startswith("gc_"))
 async def gc_do(cb: CallbackQuery):
     if cb.message.chat.type != "private":
         await cb.answer("🔒 کدها فقط در گفت‌وگوی خصوصی / Codes are private-chat only", show_alert=True)
         return
     c = cb.data[3:]; code = await db.gen_code(c)
-    await cb.message.answer(f"🔑 {c}: <code>{code}</code>\n\n⚠️ پلیر قبلی مسدود شد.", parse_mode="HTML", reply_markup=ak(cb)); await cans(cb)
+    title = db.country_label(c, "en") if await language_of(cb) == "en" else c
+    text = f"🔑 {title}: <code>{code}</code>\n\n⚠️ The previous commander was detached from this country." if await language_of(cb) == "en" else f"🔑 {title}: <code>{code}</code>\n\n⚠️ فرماندهٔ قبلی از این کشور جدا شد."
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ak(cb)); await cans(cb)
 @dp.callback_query(F.data=="ag_l")
 async def ag_l(cb: CallbackQuery):
     if cb.message.chat.type != "private":
         await cb.answer("🔒 کدها فقط در گفت‌وگوی خصوصی / Codes are private-chat only", show_alert=True)
         return
     cs = await db.list_codes()
-    txt = "📃 کدهای فعال:\n" + "\n".join(f"{c}: <code>{k}</code>" for k,c in cs) if cs else "کدی نیست."
+    en = await language_of(cb) == "en"
+    txt = ("📃 Active codes:\n" if en else "📃 کدهای فعال:\n") + "\n".join(f"{db.country_label(c, 'en') if en else c}: <code>{k}</code>" for k,c in cs) if cs else ("No active codes." if en else "کدی نیست.")
     await cb.message.answer(txt, parse_mode="HTML", reply_markup=ak(cb)); await cans(cb)
 @dp.callback_query(F.data=="ag_y")
 async def ag_y(cb: CallbackQuery):
     cs = await db.all_countries()
-    await cb.message.answer(f"⚠️ <b>تایید اعطای بازدهی</b>\n🌍 روی {len(cs)} کشور محاسبه و اعطا می‌شود: مالیات، صادرات، اوپک، پارلمان، درصدهای دائمی، تربیت خلبان.\nمطمئنی؟", parse_mode="HTML", reply_markup=ikb2([("✅ بله، اعطا کن","agy_yes"),("❌ انصراف","cancel_op")]))
+    en = await language_of(cb) == "en"
+    text = f"⚠️ <b>Confirm turn</b>\n🌍 Apply income, OPEC, parliament, permanent modifiers, and pilot training to {len(cs)} countries?" if en else f"⚠️ <b>تایید اعطای بازدهی</b>\n🌍 روی {len(cs)} کشور محاسبه و اعطا می‌شود: مالیات، صادرات، اوپک، پارلمان، درصدهای دائمی، تربیت خلبان.\nمطمئنی؟"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb2([("✅ Run turn" if en else "✅ بله، اعطا کن","agy_yes"),("❌ Cancel" if en else "❌ انصراف","cancel_op")]))
     await cans(cb)
 @dp.callback_query(F.data=="agy_yes")
 async def agy_yes(cb: CallbackQuery):
     res, eid = await db.apply_yield_all_with_undo(cb.from_user.id)
     tot = sum(dm for _, dm, _, _, _ in res)
-    await cb.message.answer(f"💰 <b>بازدهی نوبت اعطا شد</b>\n🌍 کشورها: {len(res)}\n💵 مجموع پول: {tot:+,.0f}$\n🎓 خلبان‌ها تربیت شدند\n🛢 اوپک و پارلمان و درصدهای دائمی اعمال شد\n⚖️ کسرهای درصدی تا فعال بودن پرچم‌ها هر نوبت تکرار می‌شوند", parse_mode="HTML", reply_markup=ikb([("↩️ برگرداندن کل این نوبت", f"undo_{eid}")]))
+    en = await language_of(cb) == "en"
+    text = f"💰 <b>Turn applied</b>\n🌍 Countries: {len(res)}\n💵 Total treasury change: {tot:+,.0f}$\n🎓 Pilots trained\n🛢 OPEC, parliament, and permanent modifiers applied" if en else f"💰 <b>بازدهی نوبت اعطا شد</b>\n🌍 کشورها: {len(res)}\n💵 مجموع پول: {tot:+,.0f}$\n🎓 خلبان‌ها تربیت شدند\n🛢 اوپک و پارلمان و درصدهای دائمی اعمال شد\n⚖️ کسرهای درصدی تا فعال بودن پرچم‌ها هر نوبت تکرار می‌شوند"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb([("↩️ Undo this turn" if en else "↩️ برگرداندن کل این نوبت", f"undo_{eid}")]))
     await cans(cb)
 @dp.callback_query(F.data=="ag_f")
 async def ag_f(cb: CallbackQuery):
-    await cb.message.answer("⚠️ <b>تایید کسر سوخت هفتگی</b>\n🛢 سوخت نگهداری تجهیزات از نفت همه کشورها کسر می‌شود.\nمطمئنی؟", parse_mode="HTML", reply_markup=ikb2([("✅ بله، کسر کن","agf_yes"),("❌ انصراف","cancel_op")]))
+    en = await language_of(cb) == "en"
+    text = "⚠️ <b>Confirm weekly upkeep</b>\n🛢 Deduct equipment fuel from every country's oil reserves?" if en else "⚠️ <b>تایید کسر سوخت هفتگی</b>\n🛢 سوخت نگهداری تجهیزات از نفت همه کشورها کسر می‌شود.\nمطمئنی؟"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb2([("✅ Deduct fuel" if en else "✅ بله، کسر کن","agf_yes"),("❌ Cancel" if en else "❌ انصراف","cancel_op")]))
     await cans(cb)
 @dp.callback_query(F.data=="agf_yes")
 async def agf_yes(cb: CallbackQuery):
     t = await db.upkeep_all()
     await db.log_event("upkeep", f"سوخت هفتگی کسر شد: {t:,.0f} بشکه", None)
-    await cb.message.answer(f"🔥 <b>سوخت هفتگی کسر شد</b>\n🛢 مجموع: {fmt(t)} بشکه از مخازن کشورها", parse_mode="HTML", reply_markup=ak(cb))
+    await cb.message.answer(await localized(cb, f"🔥 <b>سوخت هفتگی کسر شد</b>\n🛢 مجموع: {fmt(t)} بشکه از مخازن کشورها", f"🔥 <b>Weekly fuel deducted</b>\n🛢 Total: {fmt(t)} barrels"), parse_mode="HTML", reply_markup=ak(cb))
     await cans(cb)
 @dp.callback_query(F.data=="ag_t")
 async def ag_t(cb: CallbackQuery):
     nv = "0" if await db.get_setting("bot_active","1")=="1" else "1"
     await db.set_setting("bot_active", nv)
-    await cb.message.answer(f"{'🟢 روشن' if nv=='1' else '🔴 خاموش'}\nوقتی خاموش است فقط ادمین کنترل کامل دارد.", reply_markup=ak(cb)); await cans(cb)
+    text = await localized(cb, f"{'🟢 روشن' if nv=='1' else '🔴 خاموش'}\nوقتی خاموش است فقط ادمین کنترل کامل دارد.", f"{'🟢 Online' if nv=='1' else '🔴 Paused'}\nWhile paused, only administrators can use the bot.")
+    await cb.message.answer(text, reply_markup=ak(cb)); await cans(cb)
 @dp.callback_query(F.data=="op_set")
 async def op_set(cb: CallbackQuery, state: FSMContext):
     price = await db.get_oil_price()
