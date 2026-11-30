@@ -470,6 +470,8 @@ async def get_oil_price():
         cur = await db.execute("SELECT value FROM settings WHERE key='oil_price'"); r = await cur.fetchone()
         return float(r[0]) if r else 80.0
 async def set_oil_price(price):
+    if not math.isfinite(float(price)) or float(price) < 0:
+        raise ValueError("oil price must be a finite nonnegative number")
     async with _db() as db:
         await db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('oil_price', ?)",(str(price),)); await db.commit()
 async def _apply_yield_tx(conn: aiosqlite.Connection, c: str):
@@ -805,7 +807,7 @@ async def set_info(c,t):
     async with _db() as db:
         await db.execute("UPDATE countries SET info=? WHERE name=?",(t,c)); await db.commit()
 async def set_cap(c,bt,v):
-    if bt not in ("refinery","steel","aluminum"): return False
+    if bt not in ("refinery","steel","aluminum") or not isinstance(v, int) or v < 0 or v > 100: return False
     async with _db() as db:
         await db.execute(f"UPDATE countries SET max_{bt}=? WHERE name=?",(v,c)); await db.commit(); return True
 async def bl_add(c):

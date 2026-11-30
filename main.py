@@ -1075,7 +1075,7 @@ async def op_set(cb: CallbackQuery, state: FSMContext):
 @dp.message(A.opec_price)
 async def op_price(m: Message, state: FSMContext):
     price = parse_float(m.text)
-    if price is None: await m.answer("❌ عدد معتبر وارد کن.", reply_markup=ckb()); return
+    if price is None or price < 0: await m.answer("❌ قیمت باید عدد نامنفی باشد. / Enter a nonnegative price.", reply_markup=ckb()); return
     oldp = await db.get_oil_price()
     await db.set_oil_price(price)
     await db.log_event("opec", f"قیمت نفت به {fmt(price)} دلار تغییر کرد", None, "high")

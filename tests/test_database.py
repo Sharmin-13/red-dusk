@@ -156,6 +156,14 @@ async def test_missile_count_must_be_positive(database):
 
 
 @pytest.mark.asyncio
+async def test_admin_economy_settings_reject_negative_values(database):
+    assert await db.set_cap("ایران", "refinery", -1) is False
+    with pytest.raises(ValueError):
+        await db.set_oil_price(-10)
+    assert await db.get_oil_price() >= 0
+
+
+@pytest.mark.asyncio
 async def test_custom_shop_item_requires_country_activation(database):
     country = "ایران"
     unit = "Test Rover"
