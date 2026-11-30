@@ -1497,7 +1497,7 @@ async def uqu_t(cb: CallbackQuery, state: FSMContext):
     if i >= len(names): await cans(cb); return
     await state.update_data(uq_name=names[i])
     q = await db.get_unit_qty(c, names[i])
-    await cb.message.answer(f"🎯 <b>{names[i]}</b> — موجودی فعلی: {q:,}\n\nعدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از موجودی فعلی\nمثال: +5 یا -2 یا 10 یا +20%", parse_mode="HTML", reply_markup=ckb())
+    await cb.message.answer(f"🎯 <b>{html.escape(names[i])}</b> — موجودی فعلی: {q:,}\n\nعدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از موجودی فعلی\nمثال: +5 یا -2 یا 10 یا +20%", parse_mode="HTML", reply_markup=ckb())
     await state.set_state(A.ue_state); await cans(cb)
 @dp.message(A.ue_state)
 async def ue_save(m: Message, state: FSMContext):
@@ -1515,7 +1515,7 @@ async def ue_save(m: Message, state: FSMContext):
     await db.set_units(c, name, new)
     await db.log_event("units", f"{c}: {name} تغییر {delta:+,} | موجودی {new:,}", c)
     eid = await db.push_undo(m.from_user.id, f"{name} {c}", "units", c=c, unit=name, old=cur)
-    await m.answer(f"🎉 <b>{name}</b> در {c}\n{'➕' if delta>=0 else '➖'} تغییر: {delta:+,}\n📦 موجودی جدید: <b>{new:,}</b>", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
+    await m.answer(f"🎉 <b>{html.escape(name)}</b> در {c}\n{'➕' if delta>=0 else '➖'} تغییر: {delta:+,}\n📦 موجودی جدید: <b>{new:,}</b>", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("inf_"))
 async def inf_t(cb: CallbackQuery, state: FSMContext):
@@ -1534,8 +1534,8 @@ async def inf_do(m: Message, state: FSMContext):
 async def blv_t(cb: CallbackQuery):
     c = cb.data[4:]; b = await db.get_builds(c); co = await db.get_country(c)
     opts = []
-    for bt in ("refinery","steel","aluminum","aviation","bank"):
-        mx = {"refinery":co[3],"steel":co[4],"aluminum":co[5],"aviation":5,"bank":5}[bt]
+    for bt in ("refinery","steel","aluminum","engineer","aviation","bank"):
+        mx = {"refinery":co[3],"steel":co[4],"aluminum":co[5],"engineer":5,"aviation":5,"bank":5}[bt]
         opts.append((f"{bt}: {b.get(bt,0)}/{mx}", f"blvb_{c}_{bt}"))
     for bid,name,restype,per,cost,steel,maxlv in await db.get_custom_builds(c):
         opts.append((f"{name}: {b.get('cb'+str(bid),0)}/{maxlv}", f"blvb_{c}_cb{bid}"))

@@ -59,3 +59,17 @@ async def test_building_menu_exposes_engineering_school(monkeypatch):
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     assert "Engineering School" in message.answer.await_args.args[0]
     assert any(button.callback_data == "up_engineer" for row in keyboard.inline_keyboard for button in row)
+
+
+@pytest.mark.asyncio
+async def test_admin_building_levels_include_engineering_school(monkeypatch):
+    monkeypatch.setattr(main, "delmsg", AsyncMock())
+    monkeypatch.setattr(main, "cans", AsyncMock())
+    monkeypatch.setattr(main.db, "get_builds", AsyncMock(return_value={}))
+    monkeypatch.setattr(main.db, "get_country", AsyncMock(return_value=["ایران", "", "", 5, 5, 5]))
+    monkeypatch.setattr(main.db, "get_custom_builds", AsyncMock(return_value=[]))
+    message = SimpleNamespace(answer=AsyncMock())
+    callback = SimpleNamespace(data="blv_ایران", message=message)
+    await main.blv_t(callback)
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    assert any(button.callback_data == "blvb_ایران_engineer" for row in keyboard.inline_keyboard for button in row)
