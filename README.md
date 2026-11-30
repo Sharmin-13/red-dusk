@@ -1,5 +1,7 @@
 # RED DUSK
 
+![RED DUSK strategy game artwork](assets/red-dusk-banner.png)
+
 **A text-based, Telegram-native strategy game engine for communities that want to run their own Cold War campaign.**
 
 **فارسی:** [راهنمای کامل فارسی](docs/README.fa.md) · **English:** this page
