@@ -50,7 +50,7 @@ The custom shop form accepts `name | scope | category | money | steel | aluminum
 
 ### Localization status
 
-`/language` persists each user's `fa` or `en` choice. Start and registration, top-level player/admin menus, country sheets, barracks, and help articles have English and Persian paths. Several older nested prompts and admin edit forms still use Persian text. The core database returns Persian success/error strings in some operations. These strings are readable to Persian operators, but this release should not be advertised as a fully translated English UI until every nested handler and notification has been migrated to the locale catalog and exercised end to end.
+`/language` persists each user's `fa` or `en` choice. Start and registration, top-level player/admin menus, country sheets, barracks, help articles, player construction, strike, deployment, statement, roleplay, and the opening trade steps now have English and Persian paths. The 32 country display names have English equivalents while database keys stay in Persian. Several older nested prompts and admin edit forms still use Persian text. The core database returns Persian success/error strings in some operations. This release should not be advertised as a fully translated English UI until every nested handler and notification has been migrated to the locale catalog and exercised end to end.
 
 ## Telegram behavior
 

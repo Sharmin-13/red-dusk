@@ -35,6 +35,25 @@ SPECIAL = {"بریتانیا":("overseas",10000000),"ایالات متحده آ�
 OPEC_MEMBERS = ["ایران", "عربستان سعودی", "عراق", "امارات", "ونزوئلا", "قطر"]
 MEDIA_KEYS = [("march_land_nato","لشکرکشی زمینی ناتو"),("march_sea_nato","لشکرکشی دریایی ناتو"),("march_air_nato","لشکرکشی هوایی ناتو"),("march_land_moscow","لشکرکشی زمینی مسکو"),("march_sea_moscow","لشکرکشی دریایی مسکو"),("march_air_moscow","لشکرکشی هوایی مسکو"),("march_land_shanghai","لشکرکشی زمینی شانگهای"),("march_sea_shanghai","لشکرکشی دریایی شانگهای"),("march_air_shanghai","لشکرکشی هوایی شانگهای"),("missile_attack","موشک عمومی"),("md_custom","➕ کلید دلخواه")]
 COUNTRIES = [("ایالات متحده آمریکا","ناتو","لیبرالیستی",20,30,25),("بریتانیا","ناتو","لیبرالیستی",3,5,15),("فرانسه","ناتو","مختلط",3,5,15),("ایتالیا","ناتو","لیبرالیستی",3,5,10),("اسپانیا","ناتو","لیبرالیستی",3,5,3),("آلمان","ناتو","مختلط",3,20,15),("ترکیه","ناتو","مختلط",3,5,3),("یونان","ناتو","مختلط",3,5,3),("نروژ","ناتو","مختلط",30,5,3),("اتحاد جماهیر شوروی","پیمان مسکو","سوسیالیستی",20,30,20),("چکسلواکی","پیمان مسکو","سوسیالیستی",3,5,3),("یوگسلاوی","پیمان مسکو","سوسیالیستی",3,5,3),("جمهوری خلق چین","پیمان شانگهای","مختلط",20,30,25),("کره شمالی","پیمان شانگهای","سوسیالیستی",3,5,3),("ایران","پیمان شانگهای","مختلط",35,15,10),("کانادا","ناتو","مختلط",10,10,10),("سوئد","بی‌طرف","مختلط",3,5,3),("اسرائیل","بی‌طرف","مختلط",3,15,10),("ژاپن","ناتو","مختلط",10,10,15),("عربستان سعودی","بی‌طرف","مختلط",35,3,3),("عراق","بی‌طرف","مختلط",30,3,3),("هند","بی‌طرف","مختلط",10,20,10),("کره جنوبی","ناتو","مختلط",10,10,10),("مصر","ناتو","مختلط",3,5,3),("سپاه پاسداران","پیمان شانگهای","مختلط",3,5,3),("امارات","ناتو","مختلط",3,5,3),("اندونزی","پیمان شانگهای","مختلط",3,5,3),("آفریقای جنوبی","ناتو","مختلط",3,5,3),("لهستان","ناتو","مختلط",3,5,10),("ویتنام","پیمان شانگهای","سوسیالیستی",3,5,3),("استرالیا","ناتو","لیبرالیستی",10,10,10),("پاکستان","ناتو","مختلط",3,5,5)]
+COUNTRY_NAMES_EN = {
+    "ایالات متحده آمریکا": "United States", "بریتانیا": "United Kingdom",
+    "فرانسه": "France", "ایتالیا": "Italy", "اسپانیا": "Spain",
+    "آلمان": "Germany", "ترکیه": "Turkey", "یونان": "Greece",
+    "نروژ": "Norway", "اتحاد جماهیر شوروی": "Soviet Union",
+    "چکسلواکی": "Czechoslovakia", "یوگسلاوی": "Yugoslavia",
+    "جمهوری خلق چین": "People's Republic of China", "کره شمالی": "North Korea",
+    "ایران": "Iran", "کانادا": "Canada", "سوئد": "Sweden",
+    "اسرائیل": "Israel", "ژاپن": "Japan", "عربستان سعودی": "Saudi Arabia",
+    "عراق": "Iraq", "هند": "India", "کره جنوبی": "South Korea",
+    "مصر": "Egypt", "سپاه پاسداران": "Revolutionary Guard",
+    "امارات": "United Arab Emirates", "اندونزی": "Indonesia",
+    "آفریقای جنوبی": "South Africa", "لهستان": "Poland",
+    "ویتنام": "Vietnam", "استرالیا": "Australia", "پاکستان": "Pakistan",
+}
+
+
+def country_label(country: str, language: str = "fa") -> str:
+    return COUNTRY_NAMES_EN.get(country, country) if language == "en" else country
 BUILDINGS = {
  "refinery":{"cost_money":50000000,"cost_steel":10,"energy":0},
  "steel":{"cost_money":75000000,"cost_steel":0,"energy":1500},
@@ -1202,7 +1221,7 @@ async def sheet(c, language="fa"):
     if language == "en":
         economy = {"لیبرالیستی":"Liberal", "مختلط":"Mixed", "سوسیالیستی":"Socialist"}.get(co[2], co[2])
         lines = [
-            f"[🏳️] Country: {c}",
+            f"[🏳️] Country: {country_label(c, language)}",
             f"[👨‍💼] President: {pr or '—'}",
             f"[📈] Economy: {economy}",
             f"[🚫] Sanctions: {'Active' if st[7] else 'None'}",
@@ -1310,7 +1329,7 @@ async def barracks(c, language="fa"):
         cur = await db.execute("SELECT unit,qty FROM c_units WHERE country=? AND qty>0",(c,)); units = await cur.fetchall()
         cur2 = await db.execute("SELECT name,cat FROM custom_units"); ccat = {r[0]:r[1] for r in await cur2.fetchall()}
     if language == "en":
-        lines = [f"🪖 <b>{c} Barracks</b>", "", "👥 Personnel", ""]
+        lines = [f"🪖 <b>{country_label(c, language)} Barracks</b>", "", "👥 Personnel", ""]
         lines += [f"• {PERSONNEL_EN[category]}: {per.get(category,0):,}" for category in PERSONNEL_CATS]
         lines += ["", "✈️ Pilots", ""]
         lines += [f"• Level {level}: {pil.get(level,0):,}" for level in range(1,6)]

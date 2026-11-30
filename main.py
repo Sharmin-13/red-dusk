@@ -58,7 +58,7 @@ def ikb2(p):
 def ikb3(p):
     rows = [list(p[i:i+3]) for i in range(0, len(p), 3)]
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t, callback_data=c) for t,c in r] for r in rows])
-def ckb(): return ikb([("❌ لغو","cancel_op")])
+def ckb(): return ikb([("❌ لغو / Cancel","cancel_op")])
 def fmt(n): return f"{n:,.0f}"
 def _chat_of(x):
     m = getattr(x, "message", x)
@@ -678,9 +678,9 @@ async def up_do(cb: CallbackQuery):
 @dp.callback_query(F.data=="bm_u")
 async def bm_u(cb: CallbackQuery):
     await delmsg(cb)
-    await cb.message.answer("دسته یونیت:", reply_markup=ikb2([
-        ("🪖 زمینی","bcat_g"),("🛡 پدافند","bcat_d"),("✈️ هوایی","bcat_a"),
-        ("🌊 دریایی","bcat_s"),("🚀 موشکی","bcat_m")]))
+    en = await language_of(cb) == "en"
+    labels = (("🪖 Ground", "🛡 Air Defense", "✈️ Air", "🌊 Naval", "🚀 Munitions") if en else ("🪖 زمینی", "🛡 پدافند", "✈️ هوایی", "🌊 دریایی", "🚀 موشکی"))
+    await cb.message.answer("Unit category:" if en else "دسته یونیت:", reply_markup=ikb2(list(zip(labels, ("bcat_g", "bcat_d", "bcat_a", "bcat_s", "bcat_m"), strict=True))))
     await cans(cb)
 @dp.callback_query(F.data.startswith("bcat_"))
 async def bcat(cb: CallbackQuery):
@@ -692,12 +692,13 @@ async def bcat(cb: CallbackQuery):
 
     await delmsg(cb)
     if not opts:
-        await cb.message.answer("یونیتی در این دسته نیست.", reply_markup=ikb([("↩️ دسته‌ها","bm_u")]))
+        await cb.message.answer(await localized(cb, "یونیتی در این دسته نیست.", "No units are available in this category."), reply_markup=ikb([("↩️ Categories / دسته‌ها","bm_u")]))
         await cans(cb); return
 
     for i in range(0, len(opts), 20):
-        kb = ikb(opts[i:i+20] + ([] if i+20 < len(opts) else [("↩️ دسته‌ها","bm_u")]))
-        await cb.message.answer(f"{db.CATS[cat][0]} {db.CATS[cat][1]}:", reply_markup=kb)
+        kb = ikb(opts[i:i+20] + ([] if i+20 < len(opts) else [("↩️ Categories / دسته‌ها","bm_u")]))
+        category_name = db.CAT_HEADERS_EN[cat] if await language_of(cb) == "en" else db.CATS[cat][1]
+        await cb.message.answer(f"{db.CATS[cat][0]} {category_name}:", reply_markup=kb)
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("bd_"))
@@ -708,7 +709,8 @@ async def bd_do(cb: CallbackQuery):
         await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
     ok, message = await db.build_unit(c, unit_name)
     if ok:
-        await cb.message.answer(f"🎉 <b>ساخت موفق / Build complete</b>\n🪖 {message}", parse_mode="HTML", reply_markup=pk(cb))
+        result = f"🎉 <b>Build complete</b>\n🪖 {unit_name} added to your forces." if await language_of(cb) == "en" else f"🎉 <b>ساخت موفق</b>\n🪖 {message}"
+        await cb.message.answer(result, parse_mode="HTML", reply_markup=pk(cb))
     else:
         await cb.message.answer(f"⚠️ {message}", reply_markup=pk(cb))
     await cans(cb)
@@ -716,27 +718,35 @@ async def bd_do(cb: CallbackQuery):
 @dp.callback_query(F.data=="wm_m")
 async def wm_m(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
-    others = [(x, f"ms_{x}") for x in await db.all_countries() if x != c]
+    lang = await language_of(cb)
+    others = [(db.country_label(x, lang), f"ms_{x}") for x in await db.all_countries() if x != c]
     await delmsg(cb)
-    await cb.message.answer("کشور هدف:", reply_markup=ikb2(others+[("↩️ برگشت","bk_war")])); await cans(cb)
+    await cb.message.answer(await localized(cb, "کشور هدف:", "Target country:"), reply_markup=ikb2(others+[("↩️ Back / برگشت","bk_war")])); await cans(cb)
 @dp.callback_query(F.data.startswith("ms_"))
 async def ms_t(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
+    if not c:
+        await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
     await state.update_data(target=cb.data[3:])
     uq = await db.get_units_dict(c)
-    rows = [(u,q) for u,q in uq.items() if q>0]
-    opts = [(f"{n} (موجودی {q})", f"mu_{n}") for n,q in rows if n in db.SHOT_COST]
-    if not opts: await cb.message.answer("❌ موشکی نداری.", reply_markup=pk(cb)); await cans(cb); return
-    await cb.message.answer("موشک:", reply_markup=ikb2(opts)); await cans(cb)
+    eligible = await db.units_map(c)
+    en = await language_of(cb) == "en"
+    opts = [(f"{n} ({'owned' if en else 'موجودی'} {q})", f"mu_{n}") for n,q in uq.items() if q > 0 and eligible.get(n, {}).get("cat") == "m" and eligible[n].get("shot_cost", 0) > 0]
+    if not opts:
+        await cb.message.answer("❌ You own no usable munitions." if en else "❌ مهمات قابل شلیک نداری.", reply_markup=pk(cb)); await cans(cb); return
+    await cb.message.answer("Munition:" if en else "موشک:", reply_markup=ikb2(opts)); await cans(cb)
 @dp.callback_query(F.data.startswith("mu_"))
 async def mu_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(unit=cb.data[3:])
-    await cb.message.answer("نقطه هدف را بنویس:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "نقطه هدف را بنویس:", "Enter the target point:"), reply_markup=ckb())
     await state.set_state(P.missile_point); await cans(cb)
 @dp.message(P.missile_point)
 async def mp_do(m: Message, state: FSMContext):
-    await state.update_data(point=m.text.strip())
-    await m.answer("تعداد موشک (عدد):", reply_markup=ckb())
+    point = (m.text or "").strip()
+    if not point:
+        await m.answer(await localized(m, "❌ نقطهٔ هدف را به‌صورت متن بنویس.", "❌ Enter a target point as text."), reply_markup=ckb()); return
+    await state.update_data(point=point)
+    await m.answer(await localized(m, "تعداد موشک (عدد):", "Munition count (positive integer):"), reply_markup=ckb())
     await state.set_state(P.missile_count)
 @dp.message(P.missile_count)
 async def mc_do(m: Message, state: FSMContext):
@@ -775,28 +785,41 @@ async def wm_l(cb: CallbackQuery, state: FSMContext):
         await cb.answer("🔒 لشکرکشی محرمانه را در گفت‌وگوی خصوصی انجام بده / Continue the secret march in private chat", show_alert=True)
         return
     await delmsg(cb)
-    await cb.message.answer("نوع لشکرکشی:", reply_markup=ikb3([("🌊 دریایی","mc_sea"),("🪖 زمینی","mc_land"),("✈️ هوایی","mc_air"),("↩️ برگشت","bk_war")])); await cans(cb)
+    en = await language_of(cb) == "en"
+    await cb.message.answer("Deployment type:" if en else "نوع لشکرکشی:", reply_markup=ikb3([("🌊 Sea" if en else "🌊 دریایی","mc_sea"),("🪖 Land" if en else "🪖 زمینی","mc_land"),("✈️ Air" if en else "✈️ هوایی","mc_air"),("↩️ Back" if en else "↩️ برگشت","bk_war")])); await cans(cb)
 @dp.callback_query(F.data.startswith("mc_"))
 async def mc_t(cb: CallbackQuery, state: FSMContext):
     if cb.message.chat.type != "private":
         await cb.answer("🔒 لشکرکشی فقط در گفت‌وگوی خصوصی / Marches require a private chat", show_alert=True)
         return
-    c = await mycountry(cb.from_user.id); co = await db.get_country(c)
+    c = await mycountry(cb.from_user.id)
+    if not c:
+        await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
+    co = await db.get_country(c)
     await state.update_data(mt=cb.data[3:], pact=co[1])
-    await cb.message.answer(f"پکت: <b>{co[1]}</b>\nمبدأ را بنویس:", parse_mode="HTML", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, f"پکت: <b>{co[1]}</b>\nمبدأ را بنویس:", f"Faction: <b>{co[1]}</b>\nEnter the origin:"), parse_mode="HTML", reply_markup=ckb())
     await state.set_state(P.march_src); await cans(cb)
 @dp.message(P.march_src)
 async def march_src(m: Message, state: FSMContext):
-    await state.update_data(src=m.text.strip())
-    await m.answer("مقصد را بنویس:", reply_markup=ckb()); await state.set_state(P.march_dst)
+    value = (m.text or "").strip()
+    if not value:
+        await m.answer(await localized(m, "❌ مبدأ را به‌صورت متن بنویس.", "❌ Enter the origin as text."), reply_markup=ckb()); return
+    await state.update_data(src=value)
+    await m.answer(await localized(m, "مقصد را بنویس:", "Enter the destination:"), reply_markup=ckb()); await state.set_state(P.march_dst)
 @dp.message(P.march_dst)
 async def march_dst(m: Message, state: FSMContext):
-    await state.update_data(dst=m.text.strip())
-    await m.answer("ساعت رسیدن (مثال 18:00):", reply_markup=ckb()); await state.set_state(P.march_hr)
+    value = (m.text or "").strip()
+    if not value:
+        await m.answer(await localized(m, "❌ مقصد را به‌صورت متن بنویس.", "❌ Enter the destination as text."), reply_markup=ckb()); return
+    await state.update_data(dst=value)
+    await m.answer(await localized(m, "ساعت رسیدن (مثال 18:00):", "Arrival time (for example 18:00):"), reply_markup=ckb()); await state.set_state(P.march_hr)
 @dp.message(P.march_hr)
 async def march_hr(m: Message, state: FSMContext):
-    await state.update_data(hr=m.text.strip())
-    await m.answer("نیروهای اعزامی را بنویس (مثال: 2 گردان T-72B, 1000 سرباز وظیفه)\n🔒 این بخش محرمانه است و فقط ادمین می‌بیند:", reply_markup=ckb())
+    value = (m.text or "").strip()
+    if not value:
+        await m.answer(await localized(m, "❌ ساعت رسیدن را بنویس.", "❌ Enter an arrival time."), reply_markup=ckb()); return
+    await state.update_data(hr=value)
+    await m.answer(await localized(m, "نیروهای اعزامی را بنویس (مثال: 2 گردان T-72B, 1000 سرباز وظیفه)\n🔒 این بخش محرمانه است و فقط ادمین می‌بیند:", "Enter the force manifest (for example: 2 T-72B battalions, 1000 conscripts).\n🔒 Only administrators can see this entry:"), reply_markup=ckb())
     await state.set_state(P.march_forces)
 @dp.message(P.march_forces)
 async def march_forces(m: Message, state: FSMContext):
@@ -809,10 +832,12 @@ async def march_forces(m: Message, state: FSMContext):
     co = await db.get_country(c)
     sk = {"ناتو":"nato","پیمان مسکو":"moscow","پیمان شانگهای":"shanghai"}.get(co[1],"nato")
     forces_txt = (m.text or "").strip()
+    if not forces_txt:
+        await m.answer(await localized(m, "❌ فهرست نیروها را به‌صورت متن بنویس.", "❌ Enter the force manifest as text."), reply_markup=ckb()); return
     who = f"@{m.from_user.username}" if m.from_user.username else (m.from_user.full_name or "—")
     src = html.escape(str(d.get('src',''))); dst = html.escape(str(d.get('dst',''))); hr = html.escape(str(d.get('hr','')))
     pub = f"🪖 <b>لشکرکشی {names[mt]}</b>\n{names[mt]} کشور <b>{c}</b> پکت <b>{d.get('pact','')}</b> از <b>{src}</b> به <b>{dst}</b> حرکت کرد و ساعت <b>{hr}</b> می‌رسد.\n👤 فرمانده: {html.escape(who)}"
-    await m.answer("✅ لشکرکشی اعلام شد.\n🔒 نیروهای اعزامی فقط برای ادمین ثبت شد.", reply_markup=pk(m))
+    await m.answer(await localized(m, "✅ لشکرکشی اعلام شد.\n🔒 نیروهای اعزامی فقط برای ادمین ثبت شد.", "✅ Deployment announced.\n🔒 The force manifest was recorded for administrators only."), reply_markup=pk(m))
     await state.clear()
     later(publish_march(c, mt, sk, names[mt], d, pub, forces_txt))
 
@@ -855,73 +880,86 @@ async def dm_l(cb: CallbackQuery):
 @dp.callback_query(F.data=="dm_w")
 async def dm_w(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
-    if await db.bl_is(c): await cb.message.answer("🚫 کشورت در لیست سیاه بیانیه است.", reply_markup=pk(cb)); await cans(cb); return
-    await cb.message.answer("📢 بیانیه را بفرست.\n\n✍️ بدون عکس/ویدیو: حداکثر ۴۰۹۶ حرف\n📸 با عکس/ویدیو: حداکثر ۱۰۲۴ حرف\n\nبلندتر باشد ارسال نمی‌شود و دقیق می‌گویم چقدر جا داری.", reply_markup=ckb())
+    if await db.bl_is(c): await cb.message.answer(await localized(cb, "🚫 کشورت در لیست سیاه بیانیه است.", "🚫 Your country cannot publish statements."), reply_markup=pk(cb)); await cans(cb); return
+    await cb.message.answer(await localized(cb, "📢 بیانیه را بفرست.\n\n✍️ بدون عکس/ویدیو: حداکثر ۴۰۹۶ حرف\n📸 با عکس/ویدیو: حداکثر ۱۰۲۴ حرف\n\nبلندتر باشد ارسال نمی‌شود و دقیق می‌گویم چقدر جا داری.", "📢 Send your statement.\n\n✍️ Text only: up to 4,096 characters.\n📸 With a photo or video: up to 1,024 characters.\n\nIf it is too long, the bot will tell you how much room remains."), reply_markup=ckb())
     await state.set_state(P.tweet); await cans(cb)
 @dp.message(P.tweet)
 async def tweet_do(m: Message, state: FSMContext):
     c = await mycountry(m.from_user.id)
-    if c and not await db.bl_is(c) and CHANNELS.get("tweet"):
+    if c and not await db.bl_is(c):
         co = await db.get_country(c)
         who = ("@" + m.from_user.username) if m.from_user.username else (m.from_user.full_name or "بدون یوزرنیم")
         text = (m.caption if (m.photo or m.video) else m.text) or ""
+        if not text.strip() and not (m.photo or m.video):
+            await m.answer(await localized(m, "❌ متن یا رسانه بفرست.", "❌ Send text or media."), reply_markup=ckb()); return
         head = f"📢 <b>بیانیه {c}</b>\n🏳 ساید: {co[1]} | 👤 {html.escape(who)}\n\n"
         has_media = bool(m.photo or m.video)
         limit = 1024 if has_media else 4096
         room = limit - len(head)
-        if len(text) > room:
+        body = html.escape(text, quote=False)
+        if len(body) > room:
             await m.answer(f"❌ متن بیانیه خیلی بلند است.\n\nسقف با عکس/ویدیو: {1024 - len(head)} حرف\nسقف بدون عکس/ویدیو: {4096 - len(head)} حرف\nمتن تو: {len(text)} حرف\n\nکوتاه‌ترش کن و دوباره بفرست.", reply_markup=pk(m))
             await state.clear(); return
-        body = html.escape(text, quote=False)
         await db.log_event("tweet", f"{c}: {(body or '[رسانه]')[:100]}", c)
-        await m.answer("✅ بیانیه ثبت شد؛ در حال انتشار به کانال توییت...", reply_markup=pk(m))
-        asyncio.create_task(_after_tweet(m, head+body))
+        if CHANNELS.get("tweet"):
+            await m.answer(await localized(m, "✅ بیانیه ثبت شد؛ در حال انتشار به کانال...", "✅ Statement saved; publishing to the channel..."), reply_markup=pk(m))
+            asyncio.create_task(_after_tweet(m, head+body))
+        else:
+            await m.answer(await localized(m, "✅ بیانیه ثبت شد. کانال بیانیه تنظیم نشده است.", "✅ Statement saved. No statement channel is configured."), reply_markup=pk(m))
     await state.clear()
 @dp.callback_query(F.data=="dm_r")
 async def dm_r(cb: CallbackQuery, state: FSMContext):
     await delmsg(cb)
-    await cb.message.answer("نوع:", reply_markup=ikb2([("رول","rl_role"),("سناریو","rl_scenario")])); await state.set_state(P.add_role); await cans(cb)
+    en = await language_of(cb) == "en"
+    await cb.message.answer("Type:" if en else "نوع:", reply_markup=ikb2([("Roleplay" if en else "رول","rl_role"),("Scenario" if en else "سناریو","rl_scenario")])); await state.set_state(P.add_role); await cans(cb)
 @dp.callback_query(F.data.startswith("rl_"))
 async def rl_pick(cb: CallbackQuery, state: FSMContext):
     await state.update_data(rkind=cb.data[3:])
-    await cb.message.answer("متن کامل رول/سناریو را بنویس:", reply_markup=ckb()); await cans(cb)
+    await cb.message.answer(await localized(cb, "متن کامل رول/سناریو را بنویس:", "Write the full roleplay or scenario text:"), reply_markup=ckb()); await cans(cb)
 @dp.message(P.add_role)
 async def role_do(m: Message, state: FSMContext):
     c = await mycountry(m.from_user.id)
     if c:
+        if not (m.text or "").strip():
+            await m.answer(await localized(m, "❌ متن رول یا سناریو را بفرست.", "❌ Send roleplay or scenario text."), reply_markup=ckb()); return
         d = await state.get_data(); kind = d.get("rkind","role")
         await db.add_role(c, kind, m.text)
         await db.log_event("role", f"{c} [{kind}]:\n{m.text}", c, "high")
         for aid in await db.admin_ids():
             try: await bot.send_message(aid, f"🔔 {c} یک {kind} جدید ثبت کرد. متن کامل در پنل کشور.")
             except Exception: pass
-        await m.answer("✅ ثبت شد؛ ادمین متن کامل را می‌خواند و امتیاز می‌دهد.", reply_markup=pk(m))
+        await m.answer(await localized(m, "✅ ثبت شد؛ ادمین متن کامل را می‌خواند و امتیاز می‌دهد.", "✅ Submitted. An administrator will review the full text and assign a score."), reply_markup=pk(m))
     await state.clear()
 @dp.callback_query(F.data=="dm_t")
 async def dm_t(cb: CallbackQuery, state: FSMContext):
     c = await mycountry(cb.from_user.id)
-    others = [(x, f"tr_{x}") for x in await db.all_countries() if x != c]
+    lang = await language_of(cb)
+    others = [(db.country_label(x, lang), f"tr_{x}") for x in await db.all_countries() if x != c]
     await delmsg(cb)
-    await cb.message.answer("با کدام کشور؟", reply_markup=ikb2(others)); await cans(cb)
+    await cb.message.answer(await localized(cb, "با کدام کشور؟", "Trade with which country?"), reply_markup=ikb2(others)); await cans(cb)
 @dp.callback_query(F.data.startswith("tr_"))
 async def tr_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(tc=cb.data[3:])
-    await cb.message.answer("چه می‌دهی؟", reply_markup=ikb2([("💰 پول","tfg_money"),("🛢 نفت","tfg_oil"),("🪨 فولاد","tfg_steel"),("⚙️ آلومینیوم","tfg_aluminum")])); await cans(cb)
+    en = await language_of(cb) == "en"
+    pairs = [("💰 Money" if en else "💰 پول","tfg_money"),("🛢 Oil" if en else "🛢 نفت","tfg_oil"),("🪨 Steel" if en else "🪨 فولاد","tfg_steel"),("⚙️ Aluminum" if en else "⚙️ آلومینیوم","tfg_aluminum")]
+    await cb.message.answer("What will you give?" if en else "چه می‌دهی؟", reply_markup=ikb2(pairs)); await cans(cb)
 @dp.callback_query(F.data.startswith("tfg_"))
 async def tfg_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(fg=cb.data[4:])
-    await cb.message.answer("چقدر می‌دهی؟ (عدد)", reply_markup=ckb()); await state.set_state(P.tga); await cans(cb)
+    await cb.message.answer(await localized(cb, "چقدر می‌دهی؟ (عدد)", "How much will you give? (number)"), reply_markup=ckb()); await state.set_state(P.tga); await cans(cb)
 @dp.message(P.tga)
 async def tga_do(m: Message, state: FSMContext):
     fv = parse_float(m.text)
     if fv is None or fv <= 0: await m.answer("❌ عدد مثبت بنویس. / Enter a positive number.", reply_markup=ckb()); return
     await state.update_data(fv=fv)
-    await m.answer("چه می‌گیری؟", reply_markup=ikb2([("💰 پول","tgr_money"),("🛢 نفت","tgr_oil"),("🪨 فولاد","tgr_steel"),("⚙️ آلومینیوم","tgr_aluminum")]))
+    en = await language_of(m) == "en"
+    pairs = [("💰 Money" if en else "💰 پول","tgr_money"),("🛢 Oil" if en else "🛢 نفت","tgr_oil"),("🪨 Steel" if en else "🪨 فولاد","tgr_steel"),("⚙️ Aluminum" if en else "⚙️ آلومینیوم","tgr_aluminum")]
+    await m.answer("What will you receive?" if en else "چه می‌گیری؟", reply_markup=ikb2(pairs))
     await state.set_state(P.tgr)
 @dp.callback_query(F.data.startswith("tgr_"))
 async def tgr_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(tg=cb.data[4:])
-    await cb.message.answer("چقدر می‌گیری؟ (عدد)", reply_markup=ckb()); await state.set_state(P.tga2); await cans(cb)
+    await cb.message.answer(await localized(cb, "چقدر می‌گیری؟ (عدد)", "How much will you receive? (number)"), reply_markup=ckb()); await state.set_state(P.tga2); await cans(cb)
 @dp.message(P.tga2)
 async def tga2_do(m: Message, state: FSMContext):
     d = await state.get_data()
@@ -930,7 +968,7 @@ async def tga2_do(m: Message, state: FSMContext):
     c = await mycountry(m.from_user.id)
     tid = await db.create_trade(c, d["tc"], d["fg"], d["fv"], d["tg"], tv)
     await db.log_event("trade", f"{c} به {d['tc']}: {fmt(d['fv'])} {d['fg']} در برابر {fmt(tv)} {d['tg']}", c, "high")
-    await m.answer(f"✅ ترید #{tid} ثبت شد؛ منتظر تایید {d['tc']}.", reply_markup=pk(m)); await state.clear()
+    await m.answer(await localized(m, f"✅ ترید #{tid} ثبت شد؛ منتظر تایید {d['tc']}.", f"✅ Trade #{tid} created. Awaiting confirmation from {d['tc']}."), reply_markup=pk(m)); await state.clear()
 @dp.callback_query(F.data=="dm_p")
 async def dm_p(cb: CallbackQuery):
     c = await mycountry(cb.from_user.id); trs = await db.pending_trades(c)
@@ -1000,10 +1038,15 @@ async def dm_m(cb: CallbackQuery):
     await cb.message.answer("🛒 بازار سیاه:", reply_markup=ikb2(pairs+[("↩️ برگشت","bk_diplo")])); await cans(cb)
 @dp.callback_query(F.data=="sell_new")
 async def sell_new(cb: CallbackQuery, state: FSMContext):
-    c = await mycountry(cb.from_user.id); um = await db.units_map(c)
-    opts = [(n, f"sl_{n}") for n in list(um)]
+    c = await mycountry(cb.from_user.id)
+    if not c:
+        await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
+    inventory = await db.get_units_dict(c)
+    opts = [(f"{name} × {quantity}", f"sl_{name}") for name, quantity in inventory.items() if quantity > 0]
+    if not opts:
+        await cb.message.answer(await localized(cb, "❌ تجهیزاتی برای فروش نداری.", "❌ You have no equipment to sell.")); await cans(cb); return
     for i in range(0, len(opts), 40):
-        await cb.message.answer("یونیت:", reply_markup=ikb(opts[i:i+40]))
+        await cb.message.answer(await localized(cb, "تجهیزات:", "Equipment:"), reply_markup=ikb(opts[i:i+40]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("sl_"))
 async def sl_t(cb: CallbackQuery, state: FSMContext):

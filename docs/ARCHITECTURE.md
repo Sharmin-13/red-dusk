@@ -35,6 +35,8 @@ The source review found and corrected several defects:
 - Duplicate `set_building_level` and `clear_media` definitions obscured which implementation ran; the unused definitions were removed.
 - A hard-coded SOCKS5 credential and a worker URL containing the Bot API token in a query target were in the operational source. The public code uses only local environment configuration and direct/explicit proxy modes.
 - The help claimed an implemented shop, full bilingual UI, and `/purge` behavior that the code did not actually contain. Shop activation was implemented; the remaining localization limit and absence of purge are documented instead of advertised away.
+- The player building menu omitted the engineering school even though the purchase logic supported it. The market offered unowned catalog units as sale choices. Custom activated munitions were absent from the strike menu. These menus now reflect what the engine can actually use.
+- The statement form silently ended when no announcement channel was configured; it now saves the statement event and tells the player that channel delivery is disabled.
 
 ## Network path on a filtered Linux server
 

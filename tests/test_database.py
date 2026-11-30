@@ -37,6 +37,12 @@ async def test_fresh_database_contains_only_seed_game_state(database):
         assert await scalar(database, f"SELECT COUNT(*) FROM {table}") == 0
 
 
+def test_every_country_has_an_english_display_name():
+    assert {country[0] for country in db.COUNTRIES} == set(db.COUNTRY_NAMES_EN)
+    assert db.country_label("ایران", "en") == "Iran"
+    assert db.country_label("ایران", "fa") == "ایران"
+
+
 @pytest.mark.asyncio
 async def test_registration_code_is_single_use_and_replaces_previous_code(database):
     country = "ایران"
