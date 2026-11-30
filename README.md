@@ -43,7 +43,7 @@ The game uses real-time messages, but its economy advances when an administrator
 
 The panel provides country registration codes, economy turns, fuel upkeep, an on/off switch for player access, OPEC price changes, country resource and building edits, sanctions and war toggles, pilots and personnel, scores, modifiers, press/media assets, roleplay review, log search, and a per-country custom-unit shop. Codes are one-time and replacement detaches the previous commander without removing the user row. Sensitive resets require a typed confirmation. The Undo history belongs to the admin who made the edit.
 
-See the [feature and option inventory](docs/FEATURES.md) for the exact current behavior, including which features are administrative and which are manual. The [architecture and audit](docs/ARCHITECTURE.md) explains the database, transaction boundaries, known limits, and how the Iranian-server connection works.
+See the [feature and option inventory](docs/FEATURES.md) for the exact current behavior, including which features are administrative and which are manual. The [handler inventory](docs/ROUTES.md) lists every Telegram route. The [architecture and audit](docs/ARCHITECTURE.md) explains the database, transaction boundaries, known limits, and how the Iranian-server connection works.
 
 Community owners can also read the [product overview](docs/MARKETING.md), which separates current features from possible extensions.
 
