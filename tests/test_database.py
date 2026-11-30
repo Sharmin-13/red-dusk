@@ -108,6 +108,15 @@ async def test_missile_debit_and_war_record_are_atomic(database):
 
 
 @pytest.mark.asyncio
+async def test_missile_feedback_is_available_in_english(database):
+    await db.set_units("ایران", "Shahab-3", 2)
+    ok, feedback = await db.fire_missiles("ایران", "Shahab-3", 1, "عراق", "test", "en")
+    assert ok
+    assert "Fired 1" in feedback
+    assert "Shot cost" in feedback
+
+
+@pytest.mark.asyncio
 async def test_march_records_commit_together(database):
     await db.record_march("ایران", "land", "Tehran", "Baghdad", "18:00", "2 battalions")
     assert await scalar(database, "SELECT COUNT(*) FROM war_events WHERE etype='march_land'") == 1

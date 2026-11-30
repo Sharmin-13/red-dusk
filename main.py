@@ -773,7 +773,7 @@ async def mc_do(m: Message, state: FSMContext):
     cnt = parse_num(m.text)
     if cnt is None or cnt <= 0: await m.answer("❌ عدد صحیح مثبت بنویس. / Enter a positive integer.", reply_markup=ckb()); return
     c = await mycountry(m.from_user.id)
-    ok,msg = await db.fire_missiles(c, d["unit"], cnt, d.get("target", ""), d.get("point", ""))
+    ok,msg = await db.fire_missiles(c, d["unit"], cnt, d.get("target", ""), d.get("point", ""), await language_of(m))
     if not ok: await m.answer(f"❌ {msg}", reply_markup=pk(m)); await state.clear(); return
     try:
         await db.log_event("army", f"{c} | " + (await db.barracks(c)), c)

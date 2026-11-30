@@ -467,21 +467,24 @@ async def build_unit(c,name):
         await db.execute("INSERT INTO c_units VALUES (?,?,?) ON CONFLICT(country,unit) DO UPDATE SET qty=qty+?",(c,name,u["batch"],u["batch"])); await db.commit()
     kind = "یک گردان" if u["batch"]==5 else ("یک بسته" if u["batch"]==10 else "یک واحد")
     return True,f"{kind} {name} ساخته شد و هزینه کامل کسر گردید."
-async def fire_missiles(c,unit,cnt,target=None,point=None):
+async def fire_missiles(c,unit,cnt,target=None,point=None,language="fa"):
+    def message(fa, en):
+        return en if language == "en" else fa
+
     if not isinstance(cnt, int) or cnt <= 0:
-        return False,"تعداد موشک باید عدد صحیح مثبت باشد"
+        return False,message("تعداد موشک باید عدد صحیح مثبت باشد", "Munition count must be a positive integer.")
     unit_data = (await units_map(c)).get(unit)
     if not unit_data or unit_data.get("cat") != "m":
-        return False,"موشک یافت نشد"
+        return False,message("موشک یافت نشد", "Munition not found.")
     shot_cost = unit_data.get("shot_cost", 0)
     if shot_cost <= 0:
-        return False,"هزینه شلیک برای این مهمات تنظیم نشده است"
+        return False,message("هزینه شلیک برای این مهمات تنظیم نشده است", "No shot cost is configured for this munition.")
     cost = shot_cost*cnt
     async with _db(write=True) as db:
         cur = await db.execute("SELECT qty FROM c_units WHERE country=? AND unit=?",(c,unit)); r = await cur.fetchone()
-        if not r or r[0]<cnt: return False,"موجودی موشک کافی نیست"
+        if not r or r[0]<cnt: return False,message("موجودی موشک کافی نیست", "Insufficient munitions.")
         cur2 = await db.execute("SELECT money FROM c_state WHERE country=?",(c,))
-        if (await cur2.fetchone())[0] < cost: return False,f"هزینه شلیک کافی نیست. نیاز: {cost:,.0f} دلار"
+        if (await cur2.fetchone())[0] < cost: return False,message(f"هزینه شلیک کافی نیست. نیاز: {cost:,.0f} دلار", f"Insufficient funds. Required: ${cost:,.0f}.")
         await db.execute("UPDATE c_state SET money=money-? WHERE country=?",(cost,c))
         await db.execute("UPDATE c_units SET qty=qty-? WHERE country=? AND unit=?",(cnt,c,unit))
         if target is not None and point is not None:
@@ -494,7 +497,7 @@ async def fire_missiles(c,unit,cnt,target=None,point=None):
                 ("missile", f"{c} به {point} ({target}) [{cnt}x {unit}]", c, "high"),
             )
         await db.commit()
-    return True,f"{cnt} موشک {unit} شلیک شد. هزینه شلیک: {cost:,.0f} دلار"
+    return True,message(f"{cnt} موشک {unit} شلیک شد. هزینه شلیک: {cost:,.0f} دلار", f"Fired {cnt} {unit} munition(s). Shot cost: ${cost:,.0f}.")
 async def get_oil_price():
     async with _db() as db:
         cur = await db.execute("SELECT value FROM settings WHERE key='oil_price'"); r = await cur.fetchone()

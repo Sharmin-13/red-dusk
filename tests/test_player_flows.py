@@ -78,6 +78,7 @@ async def test_missile_activity_is_recorded_before_player_confirmation(monkeypat
         order.append("answer")
 
     monkeypatch.setattr(main, "mycountry", AsyncMock(return_value="ایران"))
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
     monkeypatch.setattr(main.db, "fire_missiles", fire)
     monkeypatch.setattr(main.db, "log_event", record_event)
     monkeypatch.setattr(main.db, "barracks", AsyncMock(return_value="barracks"))
