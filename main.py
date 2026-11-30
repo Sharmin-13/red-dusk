@@ -449,6 +449,10 @@ async def reg(m: Message, state: FSMContext):
     if not m.text:
         await m.answer("❌ لطفاً کد را به‌صورت متن بفرست." if lang == "fa" else "❌ Send the code as text.", reply_markup=ckb()); return
     t = m.text.strip()
+    user = await db.get_user(m.from_user.id)
+    if user and user[5]:
+        await m.answer("⛔ حساب شما مسدود شده است." if lang == "fa" else "⛔ Your account is blocked.")
+        return
     if ADMIN_CODE and secrets.compare_digest(t, ADMIN_CODE):
         await db.add_admin(m.from_user.id); await state.clear()
         await m.answer("✅ ادمین فعال شد." if lang == "fa" else "✅ Administrator access enabled.", reply_markup=ak(m)); return
@@ -523,20 +527,33 @@ async def pm_help(cb: CallbackQuery):
 @dp.callback_query(F.data=="am_game")
 async def am_game(cb: CallbackQuery):
     await delmsg(cb); price = await db.get_oil_price()
-    await cb.message.answer(f"🛢 قیمت نفت / Oil price: {fmt(price)}$", reply_markup=ikb2([("🔑 تولید کد / Code","ag_c"),("📃 کدها / Codes","ag_l"),("💰 بازدهی / Turn","ag_y"),("🔥 سوخت / Upkeep","ag_f"),("⏯️ روشن/خاموش","ag_t"),("🛢️ قیمت نفت","op_set"),("🛍 فروشگاه / Shop","shop_menu"),("↩️ منو / Menu","am_menu")]))
+    en = await language_of(cb) == "en"
+    pairs = [("🔑 New Code" if en else "🔑 تولید کد","ag_c"),("📃 Active Codes" if en else "📃 کدها","ag_l"),("💰 Run Turn" if en else "💰 بازدهی","ag_y"),("🔥 Upkeep" if en else "🔥 سوخت","ag_f"),("⏯️ Toggle Access" if en else "⏯️ روشن/خاموش","ag_t"),("🛢️ Oil Price" if en else "🛢️ قیمت نفت","op_set"),("🛍 Shop" if en else "🛍 فروشگاه","shop_menu"),("↩️ Menu" if en else "↩️ منو","am_menu")]
+    await cb.message.answer(f"🛢 {'Oil price' if en else 'قیمت نفت'}: {fmt(price)}$", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data=="am_countries")
 async def am_countries(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("کشور:", reply_markup=ikb2([(c, f"cs_{c}") for c in await db.all_countries()] + [("↩️ منو","am_menu")])); await cans(cb)
+    await delmsg(cb)
+    lang = await language_of(cb)
+    await cb.message.answer("Country:" if lang == "en" else "کشور:", reply_markup=ikb2([(db.country_label(c, lang), f"cs_{c}") for c in await db.all_countries()] + [("↩️ Menu" if lang == "en" else "↩️ منو","am_menu")])); await cans(cb)
 @dp.callback_query(F.data=="am_events")
 async def am_events(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🎬 رسانه","ev_m"),("🚫 لیست سیاه","ev_b"),("🪖 لاگ ارتش‌ها","ev_a"),("↩️ منو","am_menu")])); await cans(cb)
+    await delmsg(cb)
+    en = await language_of(cb) == "en"
+    pairs = [("🎬 Media" if en else "🎬 رسانه","ev_m"),("🚫 Statement Blacklist" if en else "🚫 لیست سیاه","ev_b"),("🪖 Army Logs" if en else "🪖 لاگ ارتش‌ها","ev_a"),("↩️ Menu" if en else "↩️ منو","am_menu")]
+    await cb.message.answer("Choose an option:" if en else "انتخاب کن:", reply_markup=ikb2(pairs)); await cans(cb)
 @dp.callback_query(F.data=="am_econ")
 async def am_econ(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🏅 امتیازدهی","ec_s"),("📊 جدول امتیاز","ec_b"),("📦 تریدها","ec_t"),("📋 مدیریت لاگ","ec_l"),("🔍 جستجو لاگ","ec_q"),("↩️ منو","am_menu")])); await cans(cb)
+    await delmsg(cb)
+    en = await language_of(cb) == "en"
+    pairs = [("🏅 Score" if en else "🏅 امتیازدهی","ec_s"),("📊 Leaderboard" if en else "📊 جدول امتیاز","ec_b"),("📦 Trades" if en else "📦 تریدها","ec_t"),("📋 Logs" if en else "📋 مدیریت لاگ","ec_l"),("🔍 Search Logs" if en else "🔍 جستجو لاگ","ec_q"),("↩️ Menu" if en else "↩️ منو","am_menu")]
+    await cb.message.answer("Choose an option:" if en else "انتخاب کن:", reply_markup=ikb2(pairs)); await cans(cb)
 @dp.callback_query(F.data=="am_sec")
 async def am_sec(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("⚠️ بخش حساس:", reply_markup=ikb2([("🔄 ریست کشور","sec_rs"),("🚫 اخراج پلیر","sec_kk"),("💣 ریست کامل","sec_wa"),("↩️ منو","am_menu")])); await cans(cb)
+    await delmsg(cb)
+    en = await language_of(cb) == "en"
+    pairs = [("🔄 Reset Country" if en else "🔄 ریست کشور","sec_rs"),("🚫 Remove Commander" if en else "🚫 اخراج پلیر","sec_kk"),("💣 Wipe Game" if en else "💣 ریست کامل","sec_wa"),("↩️ Menu" if en else "↩️ منو","am_menu")]
+    await cb.message.answer("⚠️ Destructive actions:" if en else "⚠️ بخش حساس:", reply_markup=ikb2(pairs)); await cans(cb)
 @dp.callback_query(F.data=="am_help")
 async def am_help(cb: CallbackQuery):
     await delmsg(cb)
@@ -1279,14 +1296,18 @@ async def cs_menu(cb: CallbackQuery):
     c = cb.data[3:]
     ps = await db.get_parliament_state(c)
     await delmsg(cb)
-    await cb.message.answer(f"📋 <b>{c}</b>\n🏛 پارلمان: {ps or 'عادی'}", parse_mode="HTML", reply_markup=ikb2([
-        ("📜 برگه", f"sh_{c}"), ("✏️ منابع", f"ed_{c}"), ("⚖️ تحریم/جنگ", f"fl_{c}"),
-        ("👤 رئیس جمهور", f"pr_{c}"), ("👥 پادگان", f"pe_{c}"), ("🎯 تجهیزات", f"uq_{c}"),
-        ("🏅 امتیازدهی", f"sc_{c}"), ("📈 پیش‌نمایش بازدهی", f"py_{c}"), ("📊 درصدهای دائمی", f"mdf_{c}"), ("📝 اینفو", f"inf_{c}"),
-        ("🏭 لول ساختمان", f"blv_{c}"), ("🔧 سقف ارتقا", f"cap_{c}"),
-        ("🔁 ساید", f"sd_{c}"), ("➕ تولیدی", f"ab_{c}"),
-        ("🎭 رول‌ها", f"crl_{c}"), ("🏛 پارلمان", f"pp_{c}"),
-        ("🔄 ریست", f"rs_{c}"), ("🚫 اخراج", f"kk_{c}")]))
+    en = await language_of(cb) == "en"
+    labels = (
+        ("📜 Sheet", "✏️ Resources", "⚖️ Sanctions / War", "👤 President", "👥 Barracks", "🎯 Equipment", "🏅 Score", "📈 Turn Preview", "📊 Modifiers", "📝 Info", "🏭 Building Levels", "🔧 Upgrade Caps", "🔁 Faction", "➕ Production", "🎭 Roleplay", "🏛 Parliament", "🔄 Reset", "🚫 Kick")
+        if en else
+        ("📜 برگه", "✏️ منابع", "⚖️ تحریم/جنگ", "👤 رئیس جمهور", "👥 پادگان", "🎯 تجهیزات", "🏅 امتیازدهی", "📈 پیش‌نمایش بازدهی", "📊 درصدهای دائمی", "📝 اینفو", "🏭 لول ساختمان", "🔧 سقف ارتقا", "🔁 ساید", "➕ تولیدی", "🎭 رول‌ها", "🏛 پارلمان", "🔄 ریست", "🚫 اخراج")
+    )
+    callbacks = ("sh", "ed", "fl", "pr", "pe", "uq", "sc", "py", "mdf", "inf", "blv", "cap", "sd", "ab", "crl", "pp", "rs", "kk")
+    pairs = list(zip(labels, (f"{prefix}_{c}" for prefix in callbacks), strict=True))
+    title = db.country_label(c, "en") if en else c
+    status = (ps or "Normal") if en else (ps or "عادی")
+    parliament = "Parliament" if en else "پارلمان"
+    await cb.message.answer(f"📋 <b>{title}</b>\n🏛 {parliament}: {status}", parse_mode="HTML", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("py_"))
 async def py_t(cb: CallbackQuery):
@@ -1919,19 +1940,19 @@ MODIF_TARGETS = [("tax_income","مالیات"),("export_income","صادرات"),
 
 @dp.callback_query(F.data=="bk_build")
 async def bk_build(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🏭 ساختمان‌ها","bm_b"),("⚔️ یونیت‌ها","bm_u"),("↩️ منوی اصلی","pm_menu")])); await cans(cb)
+    await pm_build(cb)
 @dp.callback_query(F.data=="bk_war")
 async def bk_war(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🚀 حمله موشکی","wm_m"),("🪖 لشکرکشی","wm_l"),("↩️ منوی اصلی","pm_menu")])); await cans(cb)
+    await pm_war(cb)
 @dp.callback_query(F.data=="bk_diplo")
 async def bk_diplo(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🤝 ترید","dm_t"),("📋 تریدهای معلق","dm_p"),("🛒 بازار سیاه","dm_m"),("📢 بیانیه","dm_w"),("🎭 رول/سناریو","dm_r"),("🏦 وام بانکی","dm_l"),("↩️ منوی اصلی","pm_menu")])); await cans(cb)
+    await pm_diplo(cb)
 @dp.callback_query(F.data=="bk_econ")
 async def bk_econ(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🏅 امتیازدهی","ec_s"),("📊 جدول امتیاز","ec_b"),("📦 همه تریدها","ec_t"),("📋 مدیریت لاگ","ec_l"),("🔍 جستجو لاگ","ec_q"),("↩️ منوی ادمین","am_menu")])); await cans(cb)
+    await am_econ(cb)
 @dp.callback_query(F.data=="bk_events")
 async def bk_events(cb: CallbackQuery):
-    await delmsg(cb); await cb.message.answer("انتخاب کن:", reply_markup=ikb2([("🎬 مدیریت رسانه","ev_m"),("🚫 لیست سیاه بیانیه","ev_b"),("🪖 لاگ ارتش‌ها","ev_a"),("↩️ منوی ادمین","am_menu")])); await cans(cb)
+    await am_events(cb)
 
 @dp.callback_query(F.data.startswith("mdf_"))
 async def mdf_t(cb: CallbackQuery):

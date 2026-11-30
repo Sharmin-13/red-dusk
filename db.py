@@ -911,7 +911,7 @@ async def gen_code(c):
             "UPDATE access_codes SET is_used=1 WHERE country=? AND is_used=0", (c,)
         )
         for _ in range(20):
-            code = f"RD-{secrets.randbelow(9000) + 1000}-{''.join(secrets.choice(string.ascii_uppercase) for _ in range(2))}"
+            code = "RD-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
             cur = await db.execute("SELECT 1 FROM access_codes WHERE code=?", (code,))
             if not await cur.fetchone():
                 break
@@ -926,9 +926,11 @@ async def list_codes():
 async def register(tg,code):
     async with _db(write=True) as db:
         cur_u = await db.execute(
-            "SELECT country,username,full_name,welcomed FROM users WHERE tg_id=?", (tg,)
+            "SELECT country,username,full_name,welcomed,blocked FROM users WHERE tg_id=?", (tg,)
         )
         u = await cur_u.fetchone()
+        if u and u[4]:
+            return "BLOCKED"
         cur = await db.execute("SELECT country FROM access_codes WHERE code=? AND is_used=0",(code,))
         r = await cur.fetchone()
         if not r: return None
@@ -960,7 +962,7 @@ async def register(tg,code):
                             country=excluded.country,
                             username=excluded.username,
                             full_name=excluded.full_name,
-                            blocked=0""",
+                            blocked=users.blocked""",
                          (tg,c,un or "",fn or "",welcomed_value))
 
         await db.execute("UPDATE c_meta SET player_tg=?, username=? WHERE country=?",(tg,un,c))

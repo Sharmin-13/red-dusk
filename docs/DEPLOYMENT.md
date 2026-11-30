@@ -2,6 +2,7 @@
 
 1. Install Python 3.10–3.14 and Git. Clone the repository under a dedicated unprivileged user. Create `.venv` and install `requirements.txt`.
 2. Copy `.env.example` to `.env`; set `BOT_TOKEN` to a **new** token from BotFather and `INITIAL_ADMIN_IDS` to your numeric Telegram ID. Use `chmod 600 .env`. Keep the live database path outside any publicly served directory.
+   Keep `ADMIN_BOOTSTRAP_CODE` empty when using `INITIAL_ADMIN_IDS`. Treat country registration codes as private invitations and share them directly with their intended players.
 3. Use `CONNECTION_MODE=direct` if the VPS can reach `https://api.telegram.org` itself. Use `CONNECTION_MODE=proxy` with a trusted `TELEGRAM_PROXY_URL` if it cannot. `auto` tries direct and then the configured proxy. Test from that same VPS; a browser on your laptop does not establish VPS reachability.
 4. If you want channel announcements, set `CHANNEL_MAIN`, `CHANNEL_NEWS`, and `CHANNEL_TWEET` and grant the bot posting permission in each channel. Leave a value empty to disable that channel output.
 5. Run `python main.py` in the foreground first. Confirm the bot identity appears in the logs, `/start` responds in private, registration works with a generated code, and a test announcement reaches a channel. Then enable the systemd unit.

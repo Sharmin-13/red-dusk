@@ -42,6 +42,7 @@ The custom shop form accepts `name | scope | category | money | steel | aluminum
 
 - Ordinary play adds users, registration codes, resources, units, trades, roles, announcements, logs, and admin Undo entries to the local runtime SQLite file.
 - Generating a replacement code invalidates unused codes for that country and detaches its previous commander. The old user's row remains.
+- New registration codes contain 16 randomly selected letters and digits after `RD-`. A blocked account cannot consume a code or clear its blocked status by registering again. Existing shorter codes in a private migrated database remain readable until replaced.
 - `RESET_CONFIRM` resets one country's mutable resources, buildings, units, pilots, personnel, scores, modifiers, and submitted roles. It does not remove the country row.
 - `KICK_CONFIRM` detaches a player from a country without deleting the user row.
 - `WIPE_ALL` clears runtime game tables and reseeds the country template. Admin rows are retained in `users`; their country assignments are cleared. This operation is destructive and should follow a backup.

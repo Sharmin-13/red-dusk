@@ -49,6 +49,7 @@ async def test_registration_code_is_single_use_and_replaces_previous_code(databa
     first = await db.gen_code(country)
     second = await db.gen_code(country)
     assert first != second
+    assert len(first) == 19 and first.startswith("RD-")
     assert await db.register(1001, first) is None
     assert await db.register(1001, second) == country
     assert await db.register(1002, second) is None
@@ -57,6 +58,21 @@ async def test_registration_code_is_single_use_and_replaces_previous_code(databa
     assert (await db.get_user(1001))[1] is None
     assert await db.register(1002, third) == country
     assert (await db.get_user(1002))[1] == country
+
+
+@pytest.mark.asyncio
+async def test_blocked_user_cannot_consume_code_or_rejoin(database):
+    country = "ایران"
+    code = await db.gen_code(country)
+    async with aiosqlite.connect(database) as connection:
+        await connection.execute(
+            "INSERT INTO users (tg_id, blocked) VALUES (?, 1)", (3001,)
+        )
+        await connection.commit()
+    assert await db.register(3001, code) == "BLOCKED"
+    assert await scalar(database, "SELECT is_used FROM access_codes WHERE code=?", (code,)) == 0
+    assert await db.register(3002, code) == country
+    assert (await db.get_user(3001))[5] == 1
 
 
 @pytest.mark.asyncio
