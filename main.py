@@ -726,7 +726,7 @@ async def bd_do(cb: CallbackQuery):
         await cb.answer("ابتدا /start را بزن / Use /start first", show_alert=True); return
     ok, message = await db.build_unit(c, unit_name)
     if ok:
-        result = f"🎉 <b>Build complete</b>\n🪖 {unit_name} added to your forces." if await language_of(cb) == "en" else f"🎉 <b>ساخت موفق</b>\n🪖 {message}"
+        result = f"🎉 <b>Build complete</b>\n🪖 {html.escape(unit_name)} added to your forces." if await language_of(cb) == "en" else f"🎉 <b>ساخت موفق</b>\n🪖 {html.escape(message)}"
         await cb.message.answer(result, parse_mode="HTML", reply_markup=pk(cb))
     else:
         await cb.message.answer(f"⚠️ {message}", reply_markup=pk(cb))

@@ -76,6 +76,15 @@ async def test_blocked_user_cannot_consume_code_or_rejoin(database):
 
 
 @pytest.mark.asyncio
+async def test_barracks_escapes_equipment_names_for_telegram_html(database):
+    await db.set_units("ایران", "R&D <prototype>", 2)
+    for language in ("fa", "en"):
+        message = await db.barracks("ایران", language)
+        assert "R&amp;D &lt;prototype&gt;" in message
+        assert "R&D <prototype>" not in message
+
+
+@pytest.mark.asyncio
 async def test_trade_settles_once_and_checks_both_balances(database):
     seller, buyer = "ایران", "عراق"
     seller_before = await db.get_state(seller)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 import logging
 import math
@@ -1343,7 +1344,7 @@ async def barracks(c, language="fa"):
         for category in ("g","d","a","s","m"):
             if groups.get(category):
                 lines += [CAT_HEADERS_EN[category], ""]
-                lines += [_fmt_unit_en(quantity,name,category) for name,quantity in groups[category]]
+                lines += [html.escape(_fmt_unit_en(quantity,name,category)) for name,quantity in groups[category]]
                 lines.append("")
         if not units: lines += ["— No equipment registered —", ""]
         return "\n".join(lines)
@@ -1360,7 +1361,7 @@ async def barracks(c, language="fa"):
     for k in ("g","a","s","m"):
         if groups.get(k):
             L += [CAT_HEADERS[k], ""]
-            for n,q in groups[k]: L.append(_fmt_unit(q,n,k))
+            for n,q in groups[k]: L.append(html.escape(_fmt_unit(q,n,k)))
             L.append("")
     if not units: L += ["— تجهیزاتی ثبت نشده —", ""]
     return "\n".join(L)
