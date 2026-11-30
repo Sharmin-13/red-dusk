@@ -1313,7 +1313,7 @@ async def cs_menu(cb: CallbackQuery):
 async def py_t(cb: CallbackQuery):
     c = cb.data[3:]
     await delmsg(cb)
-    await safe_send(cb, await db.preview_yield(c), ikb([("↩️ برگشت", f"cs_{c}")]))
+    await safe_send(cb, await db.preview_yield(c), ikb([(await localized(cb, "↩️ برگشت", "↩️ Back"), f"cs_{c}")]))
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("sh_"))
@@ -1324,73 +1324,94 @@ async def sh_do(cb: CallbackQuery):
 async def ed_t(cb: CallbackQuery):
     c = cb.data[3:]
     await delmsg(cb)
-    await cb.message.answer(f"✏️ {c} — کدام منبع؟", reply_markup=ikb2([
-        ("💰 پول", f"edr_{c}_money"), ("🛢 نفت", f"edr_{c}_oil"), ("🪨 فولاد", f"edr_{c}_steel"),
-        ("⚙️ آلومینیوم", f"edr_{c}_aluminum"), ("📊 مالیات", f"edr_{c}_tax_income"),
-        ("💸 صادرات", f"edr_{c}_export_income"), ("😃 رضایت", f"edr_{c}_satisfaction"),
-        ("↩️ برگشت", f"cs_{c}")]))
+    en = await language_of(cb) == "en"
+    labels = ("💰 Money", "🛢 Oil", "🪨 Steel", "⚙️ Aluminum", "📊 Tax income", "💸 Export income", "😃 Satisfaction", "↩️ Back") if en else ("💰 پول", "🛢 نفت", "🪨 فولاد", "⚙️ آلومینیوم", "📊 مالیات", "💸 صادرات", "😃 رضایت", "↩️ برگشت")
+    fields = ("money", "oil", "steel", "aluminum", "tax_income", "export_income", "satisfaction")
+    pairs = [(label, f"edr_{c}_{field}") for label, field in zip(labels[:-1], fields, strict=True)]
+    pairs.append((labels[-1], f"cs_{c}"))
+    title = db.country_label(c, "en") if en else c
+    await cb.message.answer(f"✏️ {title} — {'which resource?' if en else 'کدام منبع؟'}", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("edr_"))
 async def edr_t(cb: CallbackQuery, state: FSMContext):
     _, c, f = cb.data.split("_", 2)
     await state.update_data(ec=c, ef=f)
-    await cb.message.answer(f"مقدار جدید {f} برای {c}:\n\n• عدد ساده: جایگزین می‌شود\n• با مثبت (+): اضافه می‌شود\n• با منفی (-): کم می‌شود\n• با درصد (%): همان درصد از مقدار فعلی اضافه یا کم می‌شود\n\nمثال: 50000 یا +10000 یا -5000 یا +10%", reply_markup=ckb())
+    title = f"New {f} value for {db.country_label(c, 'en')}:\n\n• Plain number: replace\n• Plus (+): add\n• Minus (-): subtract\n• Percent (%): adjust by this share of the current value\n\nExample: 50000, +10000, -5000, or +10%" if await language_of(cb) == "en" else f"مقدار جدید {f} برای {c}:\n\n• عدد ساده: جایگزین می‌شود\n• با مثبت (+): اضافه می‌شود\n• با منفی (-): کم می‌شود\n• با درصد (%): همان درصد از مقدار فعلی اضافه یا کم می‌شود\n\nمثال: 50000 یا +10000 یا -5000 یا +10%"
+    await cb.message.answer(title, reply_markup=ckb())
     await state.set_state(A.eval_); await cans(cb)
 @dp.message(A.eval_)
 async def eval_do(m: Message, state: FSMContext):
     d = await state.get_data()
     v, mode = parse_signed(m.text)
-    if v is None: await m.answer("❌ عدد معتبر بنویس.", reply_markup=ckb()); return
+    if v is None: await m.answer(await localized(m, "❌ عدد معتبر بنویس.", "❌ Enter a valid number."), reply_markup=ckb()); return
     st = await db.get_state(d["ec"])
     idx = {"money":0,"oil":1,"steel":2,"aluminum":3,"tax_income":4,"export_income":5,"satisfaction":6}[d["ef"]]
     cur = st[idx]
     if mode == "abs":
         await db.set_res(d["ec"], d["ef"], v); new = v
-        msg = f"🎉 <b>تنظیم موفق</b>\n✏️ {d['ef']} در {d['ec']} = {fmt(new)}"
+        msg = f"🎉 <b>Updated</b>\n✏️ {d['ef']} in {db.country_label(d['ec'], 'en')} = {fmt(new)}" if await language_of(m) == "en" else f"🎉 <b>تنظیم موفق</b>\n✏️ {d['ef']} در {d['ec']} = {fmt(new)}"
     else:
         delta = v if mode == "rel" else cur * v / 100.0
         await db.adjust_res(d["ec"], d["ef"], delta)
         new = cur + delta
-        msg = f"🎉 <b>اعمال موفق</b>\n{'➕' if delta >= 0 else '➖'} تغییر: {delta:+,.0f}\n✏️ مقدار جدید {d['ef']}: {fmt(new)}"
+        msg = f"🎉 <b>Updated</b>\n{'➕' if delta >= 0 else '➖'} Change: {delta:+,.0f}\n✏️ New {d['ef']}: {fmt(new)}" if await language_of(m) == "en" else f"🎉 <b>اعمال موفق</b>\n{'➕' if delta >= 0 else '➖'} تغییر: {delta:+,.0f}\n✏️ مقدار جدید {d['ef']}: {fmt(new)}"
     eid = await db.push_undo(m.from_user.id, f"منابع {d['ec']}: {d['ef']}", "res", c=d["ec"], f=d["ef"], old=cur)
-    await m.answer(msg, parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان: {d['ef']} به {fmt(cur)}", f"undo_{eid}")]))
+    undo = f"↩️ Restore {d['ef']} to {fmt(cur)}" if await language_of(m) == "en" else f"↩️ برگردان: {d['ef']} به {fmt(cur)}"
+    await m.answer(msg, parse_mode="HTML", reply_markup=ikb([(undo, f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("fl_"))
 async def fl_t(cb: CallbackQuery):
     c = cb.data[3:]; st = await db.get_state(c)
-    txt = (f"⚖️ <b>وضعیت {c}</b>\n\n🚫 <b>تحریم:</b> {'فعال 🔴' if st[7] else 'غیرفعال 🟢'}\n"
-           f"فعال: صادرات صفر، مگر بانک لول 3 که بیست درصد را نگه می‌دارد.\n\n"
-           f"⚔️ <b>جنگ:</b> {'فعال 🔴' if st[8] else 'غیرفعال 🟢'}\n"
-           f"فعال: صادرات 25 درصد کمتر، سود بانک لول 4 قطع، اقدام نظامی روی این کشور مجاز.\n")
+    en = await language_of(cb) == "en"
+    if en:
+        txt = (f"⚖️ <b>Status of {db.country_label(c, 'en')}</b>\n\n"
+               f"🚫 <b>Sanctions:</b> {'On 🔴' if st[7] else 'Off 🟢'}\n"
+               "When on, exports stop unless a level-3 bank preserves 20%.\n\n"
+               f"⚔️ <b>War:</b> {'On 🔴' if st[8] else 'Off 🟢'}\n"
+               "When on, exports fall by 25%, level-4 bank interest stops, and military action against this country is allowed.\n")
+    else:
+        txt = (f"⚖️ <b>وضعیت {c}</b>\n\n🚫 <b>تحریم:</b> {'فعال 🔴' if st[7] else 'غیرفعال 🟢'}\n"
+               "فعال: صادرات صفر، مگر بانک لول 3 که بیست درصد را نگه می‌دارد.\n\n"
+               f"⚔️ <b>جنگ:</b> {'فعال 🔴' if st[8] else 'غیرفعال 🟢'}\n"
+               "فعال: صادرات 25 درصد کمتر، سود بانک لول 4 قطع، اقدام نظامی روی این کشور مجاز.\n")
     await cb.message.answer(txt, parse_mode="HTML", reply_markup=ikb2([
-        (f"🚫 تحریم (الان: {'بله' if st[7] else 'خیر'})", f"fls_{c}"),
-        (f"⚔️ جنگ (الان: {'بله' if st[8] else 'خیر'})", f"flw_{c}"),
-        ("↩️ برگشت", f"cs_{c}")]))
+        (f"🚫 Sanctions (now: {'on' if st[7] else 'off'})" if en else f"🚫 تحریم (الان: {'بله' if st[7] else 'خیر'})", f"fls_{c}"),
+        (f"⚔️ War (now: {'on' if st[8] else 'off'})" if en else f"⚔️ جنگ (الان: {'بله' if st[8] else 'خیر'})", f"flw_{c}"),
+        ("↩️ Back" if en else "↩️ برگشت", f"cs_{c}")]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("fls_"))
 async def fls_do(cb: CallbackQuery):
     c = cb.data[4:]; nv = await db.toggle_flag(c, "sanctioned")
     eid = await db.push_undo(cb.from_user.id, f"تحریم {c}", "flag_toggle", c=c, f="sanctioned")
-    await cb.message.answer(f"✅ تحریم: {'بله' if nv else 'خیر'}", reply_markup=ikb([("↩️ برگردان تحریم", f"undo_{eid}")]))
+    en = await language_of(cb) == "en"
+    text = f"✅ Sanctions: {'on' if nv else 'off'}" if en else f"✅ تحریم: {'بله' if nv else 'خیر'}"
+    await cb.message.answer(text, reply_markup=ikb([("↩️ Undo sanctions" if en else "↩️ برگردان تحریم", f"undo_{eid}")]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("flw_"))
 async def flw_do(cb: CallbackQuery):
     c = cb.data[4:]; nv = await db.toggle_flag(c, "war")
     eid = await db.push_undo(cb.from_user.id, f"جنگ {c}", "flag_toggle", c=c, f="war")
-    await cb.message.answer(f"✅ جنگ: {'بله' if nv else 'خیر'}", reply_markup=ikb([("↩️ برگردان جنگ", f"undo_{eid}")]))
+    en = await language_of(cb) == "en"
+    text = f"✅ War: {'on' if nv else 'off'}" if en else f"✅ جنگ: {'بله' if nv else 'خیر'}"
+    await cb.message.answer(text, reply_markup=ikb([("↩️ Undo war" if en else "↩️ برگردان جنگ", f"undo_{eid}")]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("pr_"))
 async def pr_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(pc=cb.data[3:])
-    await cb.message.answer("نام رئیس جمهور:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "نام رئیس جمهور:", "President's name:"), reply_markup=ckb())
     await state.set_state(A.pr); await cans(cb)
 @dp.message(A.pr)
 async def pr_do(m: Message, state: FSMContext):
     d = await state.get_data()
+    if not m.text or not m.text.strip() or len(m.text) > 100:
+        await m.answer(await localized(m, "❌ نام معتبر بنویس (حداکثر ۱۰۰ نویسه).", "❌ Enter a valid name (up to 100 characters)."), reply_markup=ckb())
+        return
     oldp = (await db.get_meta(d["pc"]))[0]
-    await db.set_president(d["pc"], m.text)
+    await db.set_president(d["pc"], m.text.strip())
     eid = await db.push_undo(m.from_user.id, f"رئیس جمهور {d['pc']}", "president", c=d["pc"], old=oldp)
-    await m.answer("✅ ثبت شد.", reply_markup=ikb([("↩️ برگردان رئیس جمهور", f"undo_{eid})".replace(")","")) ] if False else [(f"↩️ برگردان: {oldp or '—'}", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    undo = f"↩️ Restore: {oldp or '—'}" if en else f"↩️ برگردان: {oldp or '—'}"
+    await m.answer("✅ Saved." if en else "✅ ثبت شد.", reply_markup=ikb([(undo, f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("pe_"))
 async def pe_t(cb: CallbackQuery, state: FSMContext):
