@@ -1350,7 +1350,7 @@ async def cs_menu(cb: CallbackQuery):
 async def py_t(cb: CallbackQuery):
     c = cb.data[3:]
     await delmsg(cb)
-    await safe_send(cb, await db.preview_yield(c), ikb([(await localized(cb, "↩️ برگشت", "↩️ Back"), f"cs_{c}")]))
+    await safe_send(cb, await db.preview_yield(c, await language_of(cb)), ikb([(await localized(cb, "↩️ برگشت", "↩️ Back"), f"cs_{c}")]))
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("sh_"))

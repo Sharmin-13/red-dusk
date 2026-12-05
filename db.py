@@ -1533,56 +1533,59 @@ async def building_yield_desc(c, bt, lv, language="fa"):
         if r: return f"{r[2]*lv:,.0f} {r[1]} در هر نوبت ({r[0]})"
     return "—"
 
-async def preview_yield(c):
-    st = await get_state(c); b = await get_builds(c); co = await get_country(c)
-    money,oil,exp,sanc,war,lr,lp = st[0],st[1],st[5],st[7],st[8],st[9],st[10]
-    parl = st[11] if len(st)>11 else ""
-    L = [f"📈 <b>پیش‌نمایش بازدهی نوبت بعد — {c}</b>", ""]
-    tax = random.uniform(co[6],co[7])
-    line = f"📊 مالیات (تصادفی): {tax:,.0f}$"
-    if b.get("bank",0)>=1:
-        tax *= 1.10; line += f" | 🏦 بانک لول ۱: +10% → {tax:,.0f}$"
-    L.append(line)
-    fin = exp; mods = []
-    if sanc:
-        if b.get("bank",0)>=3: fin = exp*0.20; mods.append("🚫 تحریم | 🏦 بانک ۳: فقط 20% می‌رسد")
-        else: fin = 0; mods.append("🚫 تحریم: صادرات صفر")
-    if war: fin *= 0.75; mods.append("⚔️ جنگ: 25-٪")
-    if co[9].startswith("کنگره خلق"): fin *= 1.10; mods.append("🏛 کنگره خلق: +10%")
-    if parl.startswith("plan:"): fin *= 1.2; mods.append("🏛 plan: +20%")
-    if parl.startswith("deadlock:"):
-        try:
-            if int(parl.split(":")[1]) <= 1: mods.append("🏛 deadlock: این نوبت 50-٪")
-        except Exception: pass
-    L.append(f"💸 صادرات این نوبت: {fin:,.0f}$" + (f" | {' | '.join(mods)}" if mods else " | بدون کسر/اضافه"))
-    sp = SPECIAL.get(c,(None,0))
-    if sp[0] and not sanc: L.append(f"✨ درآمد ویژه ({sp[0]}): {sp[1]:,.0f}$")
-    if c in OPEC_MEMBERS:
-        price = await get_oil_price()
-        L.append(f"🛢 پاداش اوپک: {price:,.0f}$ × پالایشگاه {b.get('refinery',0)} × 10,000 = {price*b.get('refinery',0)*10000:,.0f}$")
-    if b.get("bank",0)>=4 and not war: L.append(f"🏦 سود بانک لول ۴: 5% خزانه = {money*0.05:,.0f}$")
-    if lr>0: L.append(f"🏦 قسط وام این نوبت: -{lp:,.0f}$")
-    L += ["", "🏢 بازدهی ساختمان‌ها در این نوبت:"]
-    L.append(f"• 🏭 پالایشگاه لول {b.get('refinery',0)}: +{b.get('refinery',0)*10000:,} بشکه نفت")
-    energy = b.get("steel",0)*1500 + b.get("aluminum",0)*2500
-    oil_after = oil + b.get("refinery",0)*10000
-    if b.get("steel",0)>0 or b.get("aluminum",0)>0:
-        if oil_after >= energy:
-            L.append(f"• 🪨 فولاد لول {b.get('steel',0)}: +{b.get('steel',0)*10:,} تن")
-            L.append(f"• ⚙️ آلومینیوم لول {b.get('aluminum',0)}: +{b.get('aluminum',0)*10:,} تن")
-            L.append(f"• ⚡ انرژی: {energy:,} بشکه لازم | بعد از پالایشگاه: {oil_after:,} ✅ کافی")
-        else:
-            L.append(f"• ⚠️ فولاد/آلومینیوم صفر: انرژی {energy:,} بشکه لازم است ولی نفت فقط {oil_after:,} است ❌")
-    if b.get("aviation",0)>0:
-        lv = b["aviation"]; cap, pl = BUILDINGS["aviation"]["levels"][lv][3], BUILDINGS["aviation"]["levels"][lv][4]
-        L.append(f"• ✈️ دانشکده لول {lv}: تربیت {cap} خلبان لول {pl}")
-    if b.get("bank",0)>0:
-        L.append(f"• 🏦 بانک لول {b['bank']}: {BANK_BENEFITS.get(b['bank'],'—')}")
-    for bid,name,restype,per,cmx,csx,mx in await get_custom_builds(c):
-        lv = b.get(f"cb{bid}",0)
-        if lv>0: L.append(f"• ➕ {name} لول {lv}: +{per*lv:,.0f} {restype}")
-    L += ["", "ℹ️ کسرهای درصدی تا وقتی پرچم/حالت فعال است هر نوبت اعمال می‌شوند؛ با غیرفعال شدن، درآمد کامل برمی‌گردد."]
-    return "\n".join(L)
+async def preview_yield(c, language="fa"):
+    """Simulate the real turn and roll it back before returning the preview."""
+    async with _db(write=True) as connection:
+        cursor = await connection.execute(
+            "SELECT money,oil,steel,aluminum,satisfaction,loan_rem,parliament_state "
+            "FROM c_state WHERE country=?", (c,)
+        )
+        before = await cursor.fetchone()
+        if before is None:
+            return "Country not found." if language == "en" else "کشور یافت نشد."
+        pilots_before = await connection.execute(
+            "SELECT COALESCE(SUM(qty),0) FROM c_pilots WHERE country=?", (c,)
+        )
+        pilot_count_before = (await pilots_before.fetchone())[0]
+        delta = await _apply_yield_tx(connection, c)
+        cursor = await connection.execute(
+            "SELECT money,oil,steel,aluminum,satisfaction,loan_rem,parliament_state "
+            "FROM c_state WHERE country=?", (c,)
+        )
+        after = await cursor.fetchone()
+        pilots_after = await connection.execute(
+            "SELECT COALESCE(SUM(qty),0) FROM c_pilots WHERE country=?", (c,)
+        )
+        pilot_count_after = (await pilots_after.fetchone())[0]
+        await connection.rollback()
+
+    if language == "en":
+        lines = [
+            f"📈 Turn preview — {country_label(c, language)}",
+            f"💰 Treasury: {before[0]:,.0f} → {after[0]:,.0f} ({delta[0]:+,.0f})",
+            f"🛢 Oil: {before[1]:,.0f} → {after[1]:,.0f} ({delta[1]:+,.0f})",
+            f"🪨 Steel: {before[2]:,.0f} → {after[2]:,.0f} ({delta[2]:+,.0f})",
+            f"⚙️ Aluminum: {before[3]:,.0f} → {after[3]:,.0f} ({delta[3]:+,.0f})",
+            f"😃 Satisfaction: {before[4]}% → {after[4]}%",
+            f"✈️ Pilots: {pilot_count_before:,} → {pilot_count_after:,}",
+            f"🏦 Loan payments remaining: {before[5]} → {after[5]}",
+            "ℹ️ This is a sample using the current rules and a random tax draw. "
+            "The actual turn may differ if the draw or game state changes.",
+        ]
+    else:
+        lines = [
+            f"📈 پیش‌نمایش نوبت — {c}",
+            f"💰 خزانه: {before[0]:,.0f} ← {after[0]:,.0f} ({delta[0]:+,.0f})",
+            f"🛢 نفت: {before[1]:,.0f} ← {after[1]:,.0f} ({delta[1]:+,.0f})",
+            f"🪨 فولاد: {before[2]:,.0f} ← {after[2]:,.0f} ({delta[2]:+,.0f})",
+            f"⚙️ آلومینیوم: {before[3]:,.0f} ← {after[3]:,.0f} ({delta[3]:+,.0f})",
+            f"😃 رضایت: {before[4]}٪ ← {after[4]}٪",
+            f"✈️ خلبان‌ها: {pilot_count_before:,} ← {pilot_count_after:,}",
+            f"🏦 اقساط باقی‌مانده: {before[5]} ← {after[5]}",
+            "ℹ️ این نمونه با قوانین فعلی و یک مالیات تصادفی محاسبه شده است. "
+            "نوبت واقعی با تغییر قرعهٔ مالیات یا وضعیت بازی ممکن است متفاوت باشد.",
+        ]
+    return "\n".join(lines)
 
 async def get_modifs(c):
     async with _db() as db:

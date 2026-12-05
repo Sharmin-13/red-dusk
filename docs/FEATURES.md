@@ -24,6 +24,7 @@ Country presets: 32. Built-in named units: 121 (38 ground, 12 air-defense, 38 ai
 - Aviation Academy levels train pilots. Bank level 4 pays interest while at peace. Permanent modifiers can alter income, resources, personnel, pilots, production, and satisfaction.
 - Bank loans add $100M and schedule two $50M deductions on subsequent turns. This is a no-interest game mechanic, not a real financial service.
 - Weekly equipment upkeep is a separate admin action that subtracts oil down to zero.
+- The country turn preview runs the same calculation inside a transaction and rolls it back. It is a sample because the real turn draws tax again and may run after other game changes.
 
 ## Administrator menu
 

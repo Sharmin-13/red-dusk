@@ -132,6 +132,21 @@ async def test_building_yield_descriptions_have_english_variants(database):
 
 
 @pytest.mark.asyncio
+async def test_turn_preview_matches_engine_without_mutating_game(database, monkeypatch):
+    monkeypatch.setattr(db.random, "uniform", lambda low, high: low)
+    await db.set_building_level("ایران", "refinery", 2)
+    await db.set_building_level("ایران", "steel", 1)
+    await db.set_modif("ایران", "tax_income", 15)
+    before = await db.snapshot_yield_state()
+    preview = await db.preview_yield("ایران", "en")
+    assert await db.snapshot_yield_state() == before
+    assert "Turn preview — Iran" in preview
+    actual = await db.apply_yield("ایران")
+    for delta in actual:
+        assert f"({delta:+,.0f})" in preview
+
+
+@pytest.mark.asyncio
 async def test_country_reset_closes_open_offers(database):
     await db.set_units("ایران", "Shahab-3", 3)
     assert await db.add_listing("ایران", "Shahab-3", 1, 1000)
