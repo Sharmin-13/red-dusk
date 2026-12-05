@@ -153,6 +153,17 @@ async def test_faction_change_rejects_unknown_country_and_side(database):
 
 
 @pytest.mark.asyncio
+async def test_custom_building_rejects_invalid_economic_values(database):
+    with pytest.raises(ValueError):
+        await db.add_custom_build("ایران", "Invalid", "money", -5, 0, 0, 5)
+    with pytest.raises(ValueError):
+        await db.add_custom_build("ایران", "Invalid", "money", 5, float("inf"), 0, 5)
+    with pytest.raises(ValueError):
+        await db.add_custom_build("ایران", "Invalid", "money", 5, 0, 0, 0)
+    assert await scalar(database, "SELECT COUNT(*) FROM custom_builds") == 0
+
+
+@pytest.mark.asyncio
 async def test_country_reset_closes_open_offers(database):
     await db.set_units("ایران", "Shahab-3", 3)
     assert await db.add_listing("ایران", "Shahab-3", 1, 1000)

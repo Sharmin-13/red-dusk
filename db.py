@@ -387,7 +387,15 @@ async def get_custom_builds(c):
     async with _db() as db:
         cur = await db.execute("SELECT id,name,restype,per_level,cost_money,cost_steel,max_level FROM custom_builds WHERE country=?",(c,)); return await cur.fetchall()
 async def add_custom_build(c,name,restype,per_level,cost_money,cost_steel,max_level):
-    async with _db() as db:
+    if not await get_country(c):
+        raise ValueError("unknown country")
+    if not name or len(name) > 100 or restype not in RESOURCE_FIELDS:
+        raise ValueError("invalid custom building name or resource")
+    if not isinstance(max_level, int) or not 1 <= max_level <= 100:
+        raise ValueError("custom building max level must be 1..100")
+    if any(not math.isfinite(float(value)) or float(value) < 0 for value in (per_level, cost_money, cost_steel)):
+        raise ValueError("custom building values must be finite and nonnegative")
+    async with _db(write=True) as db:
         await db.execute("INSERT INTO custom_builds (country,name,restype,per_level,cost_money,cost_steel,max_level) VALUES (?,?,?,?,?,?,?)",(c,name,restype,per_level,cost_money,cost_steel,max_level))
         cur = await db.execute("SELECT last_insert_rowid()"); bid = (await cur.fetchone())[0]
         await db.execute("INSERT OR IGNORE INTO c_build VALUES (?,?,0)",(c,f"cb{bid}"))

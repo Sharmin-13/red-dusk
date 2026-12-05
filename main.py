@@ -1740,7 +1740,7 @@ async def sn_do(cb: CallbackQuery, state: FSMContext):
 @dp.callback_query(F.data.startswith("ab_"))
 async def ab_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(ab_c=cb.data[3:])
-    await cb.message.answer("نام تولیدی:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "نام تولیدی:", "Custom building name:"), reply_markup=ckb())
     await state.set_state(A.ab_name); await cans(cb)
 @dp.message(A.ab_name)
 async def ab_name(m: Message, state: FSMContext):
@@ -1748,27 +1748,27 @@ async def ab_name(m: Message, state: FSMContext):
     if not name or len(name) > 100:
         await m.answer("❌ نام معتبر تا ۱۰۰ نویسه بفرست. / Enter a name up to 100 characters.", reply_markup=ckb()); return
     await state.update_data(ab_name=name)
-    await m.answer("نوع بازدهی (money/oil/steel/aluminum):", reply_markup=ckb())
+    await m.answer(await localized(m, "نوع بازدهی (money/oil/steel/aluminum):", "Resource produced (money/oil/steel/aluminum):"), reply_markup=ckb())
     await state.set_state(A.ab_restype)
 @dp.message(A.ab_restype)
 async def ab_restype(m: Message, state: FSMContext):
     if m.text not in ("money","oil","steel","aluminum"): await m.answer("❌ یکی از: money, oil, steel, aluminum", reply_markup=ckb()); return
     await state.update_data(ab_restype=m.text)
-    await m.answer("بازدهی به ازای هر لول (عدد):", reply_markup=ckb())
+    await m.answer(await localized(m, "بازدهی به ازای هر لول (عدد):", "Yield per level (number):"), reply_markup=ckb())
     await state.set_state(A.ab_per)
 @dp.message(A.ab_per)
 async def ab_per(m: Message, state: FSMContext):
     v = parse_float(m.text)
     if v is None or v < 0: await m.answer("❌ عدد نامنفی بنویس. / Enter a nonnegative number.", reply_markup=ckb()); return
     await state.update_data(ab_per=v)
-    await m.answer("هزینه پول به ازای هر لول (عدد):", reply_markup=ckb())
+    await m.answer(await localized(m, "هزینه پول به ازای هر لول (عدد):", "Money cost per level (number):"), reply_markup=ckb())
     await state.set_state(A.ab_cost)
 @dp.message(A.ab_cost)
 async def ab_cost(m: Message, state: FSMContext):
     v = parse_float(m.text)
     if v is None or v < 0: await m.answer("❌ عدد نامنفی بنویس. / Enter a nonnegative number.", reply_markup=ckb()); return
     await state.update_data(ab_cost=v)
-    await m.answer("حداکثر لول (عدد):", reply_markup=ckb())
+    await m.answer(await localized(m, "حداکثر لول (عدد):", "Maximum level (1–100):"), reply_markup=ckb())
     await state.set_state(A.ab_max)
 @dp.message(A.ab_max)
 async def ab_max(m: Message, state: FSMContext):
@@ -1777,7 +1777,9 @@ async def ab_max(m: Message, state: FSMContext):
     d = await state.get_data()
     bid = await db.add_custom_build(d["ab_c"], d["ab_name"], d["ab_restype"], d["ab_per"], d["ab_cost"], 0, v)
     eid = await db.push_undo(m.from_user.id, f"تولیدی {d['ab_name']}", "del_build", bid=bid)
-    await m.answer(f"✅ تولیدی {d['ab_name']} اضافه شد (ID: {bid}).", reply_markup=ikb([("↩️ حذف این تولیدی", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    text = f"✅ Custom building {d['ab_name']} added (ID: {bid})." if en else f"✅ تولیدی {d['ab_name']} اضافه شد (ID: {bid})."
+    await m.answer(text, reply_markup=ikb([("↩️ Delete this building" if en else "↩️ حذف این تولیدی", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("sc_"))
 async def sc_t(cb: CallbackQuery, state: FSMContext):
@@ -1858,26 +1860,31 @@ async def ps_save(m: Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("rs_"))
 async def rs_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(rs_c=cb.data[3:])
-    await cb.message.answer("⚠️ برای ریست کشور، تایپ کن:\nRESET_CONFIRM", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "⚠️ برای ریست کشور، تایپ کن:\nRESET_CONFIRM", "⚠️ To reset this country, type:\nRESET_CONFIRM"), reply_markup=ckb())
     await state.set_state(A.reset_confirm); await cans(cb)
 @dp.message(A.reset_confirm)
 async def rs_do(m: Message, state: FSMContext):
     if (m.text or "").strip() == "RESET_CONFIRM":
-        d = await state.get_data(); await db.reset_country(d["rs_c"])
-        await m.answer(f"✅ {d['rs_c']} ریست شد.", reply_markup=ak(m))
-    else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
+        d = await state.get_data(); country = d.get("rs_c", "")
+        if not await db.get_country(country):
+            await m.answer(await localized(m, "❌ کشور نامعتبر است.", "❌ Country not found."), reply_markup=ak(m))
+        else:
+            await db.reset_country(country)
+            await m.answer(await localized(m, f"✅ {country} ریست شد.", f"✅ {db.country_label(country, 'en')} reset."), reply_markup=ak(m))
+    else: await m.answer(await localized(m, "❌ کد اشتباه.", "❌ Confirmation text did not match."), reply_markup=ckb())
     await state.clear()
 @dp.callback_query(F.data.startswith("kk_"))
 async def kk_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(kk_c=cb.data[3:])
-    await cb.message.answer("⚠️ برای اخراج پلیر، تایپ کن:\nKICK_CONFIRM", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "⚠️ برای اخراج پلیر، تایپ کن:\nKICK_CONFIRM", "⚠️ To detach this country's commander, type:\nKICK_CONFIRM"), reply_markup=ckb())
     await state.set_state(A.kick_confirm); await cans(cb)
 @dp.message(A.kick_confirm)
 async def kk_do(m: Message, state: FSMContext):
     if (m.text or "").strip() == "KICK_CONFIRM":
-        d = await state.get_data(); await db.kick_player(d["kk_c"])
-        await m.answer(f"✅ پلیر {d['kk_c']} اخراج شد.", reply_markup=ak(m))
-    else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
+        d = await state.get_data(); country = d.get("kk_c", "")
+        detached = await db.kick_player(country) if await db.get_country(country) else False
+        await m.answer(await localized(m, f"✅ فرماندهٔ {country} جدا شد." if detached else "⚠️ فرمانده‌ای برای جدا کردن نیست.", f"✅ Commander of {db.country_label(country, 'en')} detached." if detached else "⚠️ No commander is assigned to this country."), reply_markup=ak(m))
+    else: await m.answer(await localized(m, "❌ کد اشتباه.", "❌ Confirmation text did not match."), reply_markup=ckb())
     await state.clear()
 
 @dp.message(F.text=="⚔️ رویدادها و رسانه")
@@ -2010,13 +2017,13 @@ async def sec_kk(cb: CallbackQuery):
     await cb.message.answer("کشور:", reply_markup=ikb2([(c, f"kk_{c}") for c in await db.all_countries()])); await cans(cb)
 @dp.callback_query(F.data=="sec_wa")
 async def sec_wa(cb: CallbackQuery, state: FSMContext):
-    await cb.message.answer("💣 برای ریست کامل همه‌چیز، تایپ کن:\nWIPE_ALL", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "💣 برای ریست کامل همه‌چیز، تایپ کن:\nWIPE_ALL", "💣 To clear all campaign data and restore the template, type:\nWIPE_ALL"), reply_markup=ckb())
     await state.set_state(A.wipe_confirm); await cans(cb)
 @dp.message(A.wipe_confirm)
 async def wa_do(m: Message, state: FSMContext):
     if (m.text or "").strip() == "WIPE_ALL":
-        await db.wipe_all(); await m.answer("✅ همه‌چیز ریست شد.", reply_markup=ak(m))
-    else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
+        await db.wipe_all(); await m.answer(await localized(m, "✅ همه‌چیز ریست شد.", "✅ Campaign data cleared and template restored."), reply_markup=ak(m))
+    else: await m.answer(await localized(m, "❌ کد اشتباه.", "❌ Confirmation text did not match."), reply_markup=ckb())
     await state.clear()
 
 

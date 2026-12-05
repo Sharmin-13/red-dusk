@@ -124,6 +124,7 @@ async def test_admin_building_levels_include_engineering_school(monkeypatch):
 async def test_wipe_confirmation_ignores_non_text_message(monkeypatch):
     wipe = AsyncMock()
     monkeypatch.setattr(main.db, "wipe_all", wipe)
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
     message = SimpleNamespace(text=None, answer=AsyncMock())
     state = SimpleNamespace(clear=AsyncMock())
     await main.wa_do(message, state)
