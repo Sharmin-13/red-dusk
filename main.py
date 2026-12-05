@@ -368,7 +368,7 @@ async def gate(handler, event: Update, data):
 
 GUARD = ("cs_","sh_","ed_","edr_","fl_","fls_","flw_","pr_","pe_","pec_","ppl_","inf_","cap_","capb_","capv_","sd_","sn_","gc_","ag_","ev_","md_","bl_","ec_","sc_","scc_","rs_","kk_","wa_","rld_","crl_","rsc_","ab_","dl_","lg_","op_","pp_","ps_","blv_","blvb_","sec_","uq_","uqc_","uqu_","am_","undo_","undox_","blvp_","blvm_","blvw_","py_","mdf_","mdft_","agy_","agf_","shop_","shopc_","sha_","shc_","sht_")
 PRIVATE_ADMIN_CALLBACKS = {"ag_l", "ev_a", "ec_t", "ec_l", "ec_q", "undo_menu"}
-PRIVATE_ADMIN_PREFIXES = ("gc_", "crl_", "lg_", "dl_", "undo_", "undox_")
+PRIVATE_ADMIN_PREFIXES = ("gc_", "crl_", "lg_", "dl_", "undo_", "undox_", "sec_", "rs_", "kk_", "wa_")
 @dp.update.outer_middleware()
 async def admin_guard(handler, event: Update, data):
     cb = getattr(event, "callback_query", None)

@@ -45,6 +45,22 @@ async def test_registration_codes_still_work_in_private(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["sec_wa", "rs_ایران", "kk_ایران"])
+async def test_destructive_admin_actions_require_private_chat(monkeypatch, action):
+    monkeypatch.setattr(main.db, "is_admin", AsyncMock(return_value=True))
+    callback = SimpleNamespace(
+        data=action,
+        from_user=SimpleNamespace(id=123),
+        message=SimpleNamespace(chat=SimpleNamespace(type="supergroup")),
+        answer=AsyncMock(),
+    )
+    handler = AsyncMock()
+    await main.admin_guard(handler, SimpleNamespace(callback_query=callback, message=None), {})
+    handler.assert_not_awaited()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_building_menu_exposes_engineering_school(monkeypatch):
     monkeypatch.setattr(main, "mycountry", AsyncMock(return_value="ایران"))
     monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
