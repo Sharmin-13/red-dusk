@@ -125,53 +125,53 @@ Total registered message and callback routes: **169**.
 | callback_query | `F.data.startswith('sn_')` | `sn_do` | 1690 |
 | callback_query | `F.data.startswith('ab_')` | `ab_t` | 1694 |
 | message | `A.ab_name` | `ab_name` | 1699 |
-| message | `A.ab_restype` | `ab_restype` | 1704 |
-| message | `A.ab_per` | `ab_per` | 1710 |
-| message | `A.ab_cost` | `ab_cost` | 1717 |
-| message | `A.ab_max` | `ab_max` | 1724 |
-| callback_query | `F.data.startswith('sc_')` | `sc_t` | 1733 |
-| callback_query | `F.data.startswith('scc_')` | `scc_t` | 1740 |
-| message | `A.sc` | `sc_do` | 1747 |
-| callback_query | `F.data.startswith('crl_')` | `crl_list` | 1767 |
-| callback_query | `F.data.startswith('rld_')` | `rl_del` | 1776 |
-| callback_query | `F.data.startswith('pp_')` | `pp_view` | 1780 |
-| callback_query | `F.data.startswith('ps_')` | `ps_edit` | 1788 |
-| message | `A.parl_state` | `ps_save` | 1793 |
-| callback_query | `F.data.startswith('rs_')` | `rs_t` | 1804 |
-| message | `A.reset_confirm` | `rs_do` | 1809 |
-| callback_query | `F.data.startswith('kk_')` | `kk_t` | 1816 |
-| message | `A.kick_confirm` | `kk_do` | 1821 |
-| message | `F.text == '⚔️ رویدادها و رسانه'` | `aevents` | 1829 |
-| callback_query | `F.data == 'ev_m'` | `ev_m` | 1834 |
-| callback_query | `F.data == 'md_md_custom'` | `md_ck` | 1838 |
-| message | `A.mkey` | `mkey_do` | 1842 |
-| callback_query | `F.data.startswith('md_')` | `md_t` | 1846 |
-| message | `A.media` | `media_do` | 1851 |
-| callback_query | `F.data == 'ev_b'` | `ev_b` | 1860 |
-| callback_query | `F.data.startswith('bl_')` | `bl_do` | 1864 |
-| callback_query | `F.data == 'ev_a'` | `ev_a` | 1870 |
-| message | `F.text == '📊 اقتصاد و امتیاز'` | `aecon` | 1880 |
-| callback_query | `F.data == 'ec_s'` | `ec_s` | 1886 |
-| callback_query | `F.data == 'ec_b'` | `ec_b` | 1890 |
-| callback_query | `F.data == 'ec_t'` | `ec_t` | 1902 |
-| callback_query | `F.data == 'ec_l'` | `ec_l` | 1907 |
-| callback_query | `F.data.startswith('lg_')` | `lg_do` | 1912 |
-| callback_query | `F.data.startswith('dl_')` | `dl_do` | 1922 |
-| callback_query | `F.data == 'ec_q'` | `ec_q` | 1926 |
-| message | `A.slog` | `slog_do` | 1930 |
-| message | `F.text == '🔐 امنیت و ریست'` | `asecurity` | 1938 |
-| callback_query | `F.data == 'sec_rs'` | `sec_rs` | 1943 |
-| callback_query | `F.data == 'sec_kk'` | `sec_kk` | 1947 |
-| callback_query | `F.data == 'sec_wa'` | `sec_wa` | 1951 |
-| message | `A.wipe_confirm` | `wa_do` | 1955 |
-| callback_query | `F.data == 'undo_menu'` | `undo_menu` | 1963 |
-| callback_query | `F.data.startswith('undox_')` | `undox_do` | 1969 |
-| callback_query | `F.data.startswith('undo_')` | `undo_do` | 2012 |
-| callback_query | `F.data == 'bk_build'` | `bk_build` | 2028 |
-| callback_query | `F.data == 'bk_war'` | `bk_war` | 2031 |
-| callback_query | `F.data == 'bk_diplo'` | `bk_diplo` | 2034 |
-| callback_query | `F.data == 'bk_econ'` | `bk_econ` | 2037 |
-| callback_query | `F.data == 'bk_events'` | `bk_events` | 2040 |
-| callback_query | `F.data.startswith('mdf_')` | `mdf_t` | 2044 |
-| callback_query | `F.data.startswith('mdft_')` | `mdft_t` | 2060 |
-| message | `A.modif_pct` | `mdf_save` | 2068 |
+| message | `A.ab_restype` | `ab_restype` | 1707 |
+| message | `A.ab_per` | `ab_per` | 1713 |
+| message | `A.ab_cost` | `ab_cost` | 1720 |
+| message | `A.ab_max` | `ab_max` | 1727 |
+| callback_query | `F.data.startswith('sc_')` | `sc_t` | 1736 |
+| callback_query | `F.data.startswith('scc_')` | `scc_t` | 1743 |
+| message | `A.sc` | `sc_do` | 1750 |
+| callback_query | `F.data.startswith('crl_')` | `crl_list` | 1770 |
+| callback_query | `F.data.startswith('rld_')` | `rl_del` | 1779 |
+| callback_query | `F.data.startswith('pp_')` | `pp_view` | 1783 |
+| callback_query | `F.data.startswith('ps_')` | `ps_edit` | 1791 |
+| message | `A.parl_state` | `ps_save` | 1796 |
+| callback_query | `F.data.startswith('rs_')` | `rs_t` | 1812 |
+| message | `A.reset_confirm` | `rs_do` | 1817 |
+| callback_query | `F.data.startswith('kk_')` | `kk_t` | 1824 |
+| message | `A.kick_confirm` | `kk_do` | 1829 |
+| message | `F.text == '⚔️ رویدادها و رسانه'` | `aevents` | 1837 |
+| callback_query | `F.data == 'ev_m'` | `ev_m` | 1842 |
+| callback_query | `F.data == 'md_md_custom'` | `md_ck` | 1846 |
+| message | `A.mkey` | `mkey_do` | 1850 |
+| callback_query | `F.data.startswith('md_')` | `md_t` | 1857 |
+| message | `A.media` | `media_do` | 1862 |
+| callback_query | `F.data == 'ev_b'` | `ev_b` | 1871 |
+| callback_query | `F.data.startswith('bl_')` | `bl_do` | 1875 |
+| callback_query | `F.data == 'ev_a'` | `ev_a` | 1881 |
+| message | `F.text == '📊 اقتصاد و امتیاز'` | `aecon` | 1891 |
+| callback_query | `F.data == 'ec_s'` | `ec_s` | 1897 |
+| callback_query | `F.data == 'ec_b'` | `ec_b` | 1901 |
+| callback_query | `F.data == 'ec_t'` | `ec_t` | 1913 |
+| callback_query | `F.data == 'ec_l'` | `ec_l` | 1918 |
+| callback_query | `F.data.startswith('lg_')` | `lg_do` | 1923 |
+| callback_query | `F.data.startswith('dl_')` | `dl_do` | 1933 |
+| callback_query | `F.data == 'ec_q'` | `ec_q` | 1937 |
+| message | `A.slog` | `slog_do` | 1941 |
+| message | `F.text == '🔐 امنیت و ریست'` | `asecurity` | 1952 |
+| callback_query | `F.data == 'sec_rs'` | `sec_rs` | 1957 |
+| callback_query | `F.data == 'sec_kk'` | `sec_kk` | 1961 |
+| callback_query | `F.data == 'sec_wa'` | `sec_wa` | 1965 |
+| message | `A.wipe_confirm` | `wa_do` | 1969 |
+| callback_query | `F.data == 'undo_menu'` | `undo_menu` | 1977 |
+| callback_query | `F.data.startswith('undox_')` | `undox_do` | 1983 |
+| callback_query | `F.data.startswith('undo_')` | `undo_do` | 2031 |
+| callback_query | `F.data == 'bk_build'` | `bk_build` | 2047 |
+| callback_query | `F.data == 'bk_war'` | `bk_war` | 2050 |
+| callback_query | `F.data == 'bk_diplo'` | `bk_diplo` | 2053 |
+| callback_query | `F.data == 'bk_econ'` | `bk_econ` | 2056 |
+| callback_query | `F.data == 'bk_events'` | `bk_events` | 2059 |
+| callback_query | `F.data.startswith('mdf_')` | `mdf_t` | 2063 |
+| callback_query | `F.data.startswith('mdft_')` | `mdft_t` | 2079 |
+| message | `A.modif_pct` | `mdf_save` | 2087 |

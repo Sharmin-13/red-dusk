@@ -132,6 +132,33 @@ async def test_building_yield_descriptions_have_english_variants(database):
 
 
 @pytest.mark.asyncio
+async def test_country_reset_closes_open_offers(database):
+    await db.set_units("ایران", "Shahab-3", 3)
+    assert await db.add_listing("ایران", "Shahab-3", 1, 1000)
+    trade = await db.create_trade("ایران", "عراق", "oil", 100, "money", 1000)
+    await db.reset_country("ایران")
+    assert await db.list_market() == []
+    assert await db.pending_trades("ایران") == []
+    assert await scalar(database, "SELECT status FROM trades WHERE id=?", (trade,)) == "cancelled"
+    assert await db.get_unit_qty("ایران", "Shahab-3") == 0
+
+
+@pytest.mark.asyncio
+async def test_game_wipe_keeps_only_admins_and_restores_settings(database):
+    async with aiosqlite.connect(database) as connection:
+        await connection.execute("INSERT INTO users (tg_id, is_admin, country) VALUES (9001, 1, 'ایران')")
+        await connection.execute("INSERT INTO users (tg_id, country) VALUES (9002, 'عراق')")
+        await connection.commit()
+    await db.set_setting("bot_active", "0")
+    await db.set_oil_price(250)
+    await db.wipe_all()
+    assert await scalar(database, "SELECT COUNT(*) FROM users WHERE is_admin=0") == 0
+    assert await scalar(database, "SELECT country FROM users WHERE tg_id=9001") is None
+    assert await db.get_setting("bot_active") == "1"
+    assert await db.get_oil_price() == 80
+
+
+@pytest.mark.asyncio
 async def test_trade_settles_once_and_checks_both_balances(database):
     seller, buyer = "ایران", "عراق"
     seller_before = await db.get_state(seller)

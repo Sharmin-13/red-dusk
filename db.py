@@ -1198,12 +1198,16 @@ async def reset_country(c):
         await db.execute("DELETE FROM scores WHERE country=?",(c,))
         await db.execute("DELETE FROM score_entries WHERE country=?",(c,))
         await db.execute("DELETE FROM modifs WHERE country=?",(c,))
+        await db.execute("UPDATE market SET active=0 WHERE seller=? AND active=1", (c,))
+        await db.execute("UPDATE trades SET status='cancelled' WHERE status='pending' AND (fc=? OR tc=?)", (c, c))
         await db.commit()
 async def wipe_all():
     async with _db(write=True) as db:
         for t in ["c_state","c_build","c_units","c_pilots","c_personnel","c_meta","access_codes","roles","event_logs","war_events","market","trades","scores","score_entries","undo_log","modifs","tweet_blacklist","media_assets","shop_country_items","custom_units","custom_builds"]:
             await db.execute(f"DELETE FROM {t}")
-        await db.execute("UPDATE users SET country=NULL, blocked=0")
+        await db.execute("DELETE FROM users WHERE is_admin=0")
+        await db.execute("UPDATE users SET country=NULL, blocked=0, welcomed=0 WHERE is_admin=1")
+        await db.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('bot_active','1'),('oil_price','80')")
         await _seed(db)
         await db.commit()
 

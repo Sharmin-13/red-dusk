@@ -74,3 +74,24 @@ async def test_admin_building_levels_include_engineering_school(monkeypatch):
     await main.blv_t(callback)
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     assert any(button.callback_data == "blvb_ایران_engineer" for row in keyboard.inline_keyboard for button in row)
+
+
+@pytest.mark.asyncio
+async def test_wipe_confirmation_ignores_non_text_message(monkeypatch):
+    wipe = AsyncMock()
+    monkeypatch.setattr(main.db, "wipe_all", wipe)
+    message = SimpleNamespace(text=None, answer=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock())
+    await main.wa_do(message, state)
+    wipe.assert_not_awaited()
+    message.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_undo_confirmation_escapes_custom_labels(monkeypatch):
+    monkeypatch.setattr(main.db, "get_undo", AsyncMock(return_value=(1, 123, "R&D <test>", "info", {})))
+    monkeypatch.setattr(main, "cans", AsyncMock())
+    cb = SimpleNamespace(data="undo_1", from_user=SimpleNamespace(id=123), message=SimpleNamespace(answer=AsyncMock()))
+    await main.undo_do(cb)
+    text = cb.message.answer.await_args.args[0]
+    assert "R&amp;D &lt;test&gt;" in text

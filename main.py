@@ -1697,7 +1697,10 @@ async def ab_t(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.ab_name); await cans(cb)
 @dp.message(A.ab_name)
 async def ab_name(m: Message, state: FSMContext):
-    await state.update_data(ab_name=m.text.strip())
+    name = (m.text or "").strip()
+    if not name or len(name) > 100:
+        await m.answer("❌ نام معتبر تا ۱۰۰ نویسه بفرست. / Enter a name up to 100 characters.", reply_markup=ckb()); return
+    await state.update_data(ab_name=name)
     await m.answer("نوع بازدهی (money/oil/steel/aluminum):", reply_markup=ckb())
     await state.set_state(A.ab_restype)
 @dp.message(A.ab_restype)
@@ -1709,21 +1712,21 @@ async def ab_restype(m: Message, state: FSMContext):
 @dp.message(A.ab_per)
 async def ab_per(m: Message, state: FSMContext):
     v = parse_float(m.text)
-    if v is None: await m.answer("❌ عدد معتبر.", reply_markup=ckb()); return
+    if v is None or v < 0: await m.answer("❌ عدد نامنفی بنویس. / Enter a nonnegative number.", reply_markup=ckb()); return
     await state.update_data(ab_per=v)
     await m.answer("هزینه پول به ازای هر لول (عدد):", reply_markup=ckb())
     await state.set_state(A.ab_cost)
 @dp.message(A.ab_cost)
 async def ab_cost(m: Message, state: FSMContext):
     v = parse_float(m.text)
-    if v is None: await m.answer("❌ عدد معتبر.", reply_markup=ckb()); return
+    if v is None or v < 0: await m.answer("❌ عدد نامنفی بنویس. / Enter a nonnegative number.", reply_markup=ckb()); return
     await state.update_data(ab_cost=v)
     await m.answer("حداکثر لول (عدد):", reply_markup=ckb())
     await state.set_state(A.ab_max)
 @dp.message(A.ab_max)
 async def ab_max(m: Message, state: FSMContext):
     v = parse_num(m.text)
-    if v is None: await m.answer("❌ عدد معتبر.", reply_markup=ckb()); return
+    if v is None or not 1 <= v <= 100: await m.answer("❌ سطح نهایی باید بین ۱ تا ۱۰۰ باشد. / Maximum level must be 1–100.", reply_markup=ckb()); return
     d = await state.get_data()
     bid = await db.add_custom_build(d["ab_c"], d["ab_name"], d["ab_restype"], d["ab_per"], d["ab_cost"], 0, v)
     eid = await db.push_undo(m.from_user.id, f"تولیدی {d['ab_name']}", "del_build", bid=bid)
@@ -1793,7 +1796,12 @@ async def ps_edit(cb: CallbackQuery, state: FSMContext):
 async def ps_save(m: Message, state: FSMContext):
     d = await state.get_data()
     c = d.get("pp_c","")
-    new_state = m.text.strip() if m.text.strip() and m.text.strip().lower() != "خالی" else ""
+    value = (m.text or "").strip()
+    if not value and m.text is None:
+        await m.answer("❌ متن بفرست. / Send text.", reply_markup=ckb()); return
+    new_state = value if value and value.lower() not in {"خالی", "empty"} else ""
+    if len(new_state) > 100:
+        await m.answer("❌ وضعیت باید حداکثر ۱۰۰ نویسه باشد. / State must be at most 100 characters.", reply_markup=ckb()); return
     oldps = await db.get_parliament_state(c)
     await db.set_parliament_state(c, new_state)
     await db.log_event("parliament", f"پارلمان {c} به حالت '{new_state or 'عادی'}' تغییر کرد", c, "high")
@@ -1807,7 +1815,7 @@ async def rs_t(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.reset_confirm); await cans(cb)
 @dp.message(A.reset_confirm)
 async def rs_do(m: Message, state: FSMContext):
-    if m.text.strip() == "RESET_CONFIRM":
+    if (m.text or "").strip() == "RESET_CONFIRM":
         d = await state.get_data(); await db.reset_country(d["rs_c"])
         await m.answer(f"✅ {d['rs_c']} ریست شد.", reply_markup=ak(m))
     else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
@@ -1819,7 +1827,7 @@ async def kk_t(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.kick_confirm); await cans(cb)
 @dp.message(A.kick_confirm)
 async def kk_do(m: Message, state: FSMContext):
-    if m.text.strip() == "KICK_CONFIRM":
+    if (m.text or "").strip() == "KICK_CONFIRM":
         d = await state.get_data(); await db.kick_player(d["kk_c"])
         await m.answer(f"✅ پلیر {d['kk_c']} اخراج شد.", reply_markup=ak(m))
     else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
@@ -1840,7 +1848,10 @@ async def md_ck(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.mkey); await cans(cb)
 @dp.message(A.mkey)
 async def mkey_do(m: Message, state: FSMContext):
-    await state.update_data(mk=m.text.strip())
+    key = (m.text or "").strip()
+    if not key or len(key) > 100:
+        await m.answer("❌ کلید معتبر تا ۱۰۰ نویسه بفرست. / Enter a key up to 100 characters.", reply_markup=ckb()); return
+    await state.update_data(mk=key)
     await m.answer("ویدیو بفرست:", reply_markup=ckb()); await state.set_state(A.media)
 @dp.callback_query(F.data.startswith("md_"))
 async def md_t(cb: CallbackQuery, state: FSMContext):
@@ -1928,7 +1939,10 @@ async def ec_q(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.slog); await cans(cb)
 @dp.message(A.slog)
 async def slog_do(m: Message, state: FSMContext):
-    ls = await db.search_logs(m.text.strip())
+    keyword = (m.text or "").strip()
+    if not keyword or len(keyword) > 100:
+        await m.answer("❌ کلیدواژهٔ معتبر تا ۱۰۰ نویسه بفرست. / Enter a keyword up to 100 characters.", reply_markup=ckb()); return
+    ls = await db.search_logs(keyword)
     if not ls: await m.answer("نتیجه‌ای نیست.", reply_markup=ak(m)); await state.clear(); return
     for lid,et,det,co,imp,cat in ls:
         await m.answer(f"#{lid} [{et}] — {co or '—'}\n{det[:1500]}\n📅 {str(cat)[:16]}", reply_markup=ikb([("🗑 حذف", f"dl_{lid}")]))
@@ -1953,7 +1967,7 @@ async def sec_wa(cb: CallbackQuery, state: FSMContext):
     await state.set_state(A.wipe_confirm); await cans(cb)
 @dp.message(A.wipe_confirm)
 async def wa_do(m: Message, state: FSMContext):
-    if m.text.strip() == "WIPE_ALL":
+    if (m.text or "").strip() == "WIPE_ALL":
         await db.wipe_all(); await m.answer("✅ همه‌چیز ریست شد.", reply_markup=ak(m))
     else: await m.answer("❌ کد اشتباه.", reply_markup=ckb())
     await state.clear()
@@ -1980,8 +1994,12 @@ async def undox_do(cb: CallbackQuery):
         if kind=="res": await db.set_res(args["c"], args["f"], args["old"])
         elif kind=="personnel": await db.set_personnel(args["c"], args["cat"], args["old"])
         elif kind=="pilots": await db.set_pilots(args["c"], args["lv"], args["old"])
-        elif kind=="level": await db.set_building_level(args["c"], args["bt"], args["old"])
-        elif kind=="cap": await db.set_cap(args["c"], args["bt"], args["old"])
+        elif kind=="level":
+            if not await db.set_building_level(args["c"], args["bt"], args["old"]):
+                raise ValueError("building level could not be restored")
+        elif kind=="cap":
+            if not await db.set_cap(args["c"], args["bt"], args["old"]):
+                raise ValueError("building cap could not be restored")
         elif kind=="flag_toggle": await db.toggle_flag(args["c"], args["f"])
         elif kind=="oil": await db.set_oil_price(args["old"])
         elif kind=="score":
@@ -2003,9 +2021,10 @@ async def undox_do(cb: CallbackQuery):
             await db.restore_yield_state(args["s"])
         else: raise ValueError(kind)
         await db.del_undo(eid)
-        await cb.message.answer(f"✅ <b>برگشت موفق</b>\n↩️ «{label}» به حالت قبل برگشت.", parse_mode="HTML", reply_markup=ak(cb))
+        await cb.message.answer(f"✅ <b>برگشت موفق</b>\n↩️ «{html.escape(label)}» به حالت قبل برگشت.", parse_mode="HTML", reply_markup=ak(cb))
     except Exception as e:
-        await cb.message.answer(f"⚠️ <b>برگرداندن ناموفق</b>\n{e}", parse_mode="HTML", reply_markup=ak(cb))
+        LOGGER.exception("Undo failed kind=%s id=%s", kind, eid)
+        await cb.message.answer(f"⚠️ <b>برگرداندن ناموفق</b>\n{html.escape(str(e))}", parse_mode="HTML", reply_markup=ak(cb))
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("undo_"))
@@ -2019,7 +2038,7 @@ async def undo_do(cb: CallbackQuery):
         try: await cb.answer("⛔ فقط همان ادمین می‌تواند برگرداند.", show_alert=True)
         except Exception: pass
         return
-    await cb.message.answer(f"⚠️ <b>تایید برگرداندن</b>\n↩️ {label}\nمطمئنی می‌خواهی به حالت قبل برگردد؟", parse_mode="HTML", reply_markup=ikb2([("✅ بله، برگردان", f"undox_{eid}"), ("❌ انصراف", "cancel_op")]))
+    await cb.message.answer(f"⚠️ <b>تایید برگرداندن</b>\n↩️ {html.escape(label)}\nمطمئنی می‌خواهی به حالت قبل برگردد؟", parse_mode="HTML", reply_markup=ikb2([("✅ بله، برگردان", f"undox_{eid}"), ("❌ انصراف", "cancel_op")]))
     await cans(cb)
 
 MODIF_TARGETS = [("tax_income","مالیات"),("export_income","صادرات"),("money","خزانه"),("oil","نفت"),("steel","فولاد"),("aluminum","آلومینیوم"),("prod_refinery","تولید نفت"),("prod_steel","تولید فولاد"),("prod_aluminum","تولید آلومینیوم"),("train_aviation","تربیت خلبان"),("bank","بانک"),("satisfaction","رضایت"),("pers_0","شبه‌نظامیان"),("pers_1","سرباز وظیفه"),("pers_2","اسنایپر"),("pers_3","یگان ویژه"),("pers_4","نیرو نخبه"),("pil_1","خلبان لول ۱"),("pil_2","خلبان لول ۲"),("pil_3","خلبان لول ۳"),("pil_4","خلبان لول ۴"),("pil_5","خلبان لول ۵")]
