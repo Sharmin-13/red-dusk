@@ -139,3 +139,29 @@ async def test_undo_confirmation_escapes_custom_labels(monkeypatch):
     await main.undo_do(cb)
     text = cb.message.answer.await_args.args[0]
     assert "R&amp;D &lt;test&gt;" in text
+
+
+@pytest.mark.asyncio
+async def test_stale_cap_button_does_not_crash_or_change_data(monkeypatch):
+    monkeypatch.setattr(main.db, "set_cap", AsyncMock())
+    cb = SimpleNamespace(data="capv_10", answer=AsyncMock())
+    state = SimpleNamespace(get_data=AsyncMock(return_value={}))
+    await main.capv_do(cb, state)
+    main.db.set_cap.assert_not_awaited()
+    cb.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_typed_cap_change_creates_undo(monkeypatch):
+    monkeypatch.setattr(main.db, "get_country", AsyncMock(return_value=["ایران", "", "", 5, 5, 5]))
+    monkeypatch.setattr(main.db, "set_cap", AsyncMock(return_value=True))
+    undo = AsyncMock(return_value=77)
+    monkeypatch.setattr(main.db, "push_undo", undo)
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
+    message = SimpleNamespace(text="10", from_user=SimpleNamespace(id=123), answer=AsyncMock())
+    state = SimpleNamespace(get_data=AsyncMock(return_value={"cc": "ایران", "cbt": "refinery"}), clear=AsyncMock())
+    await main.cap_do(message, state)
+    undo.assert_awaited_once()
+    assert undo.await_args.kwargs["old"] == 5
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    assert keyboard.inline_keyboard[0][0].callback_data == "undo_77"

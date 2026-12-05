@@ -1681,11 +1681,16 @@ async def capb_t(cb: CallbackQuery, state: FSMContext):
 @dp.callback_query(F.data.startswith("capv_"))
 async def capv_do(cb: CallbackQuery, state: FSMContext):
     d = await state.get_data()
-    co2 = await db.get_country(d.get("cc",""))
-    oldc = {"refinery":co2[3],"steel":co2[4],"aluminum":co2[5]}.get(d.get("cbt",""), 0)
-    ok = await db.set_cap(d.get("cc",""), d.get("cbt",""), int(cb.data[5:]))
+    country, building = d.get("cc", ""), d.get("cbt", "")
+    co2 = await db.get_country(country) if country else None
+    if not co2 or building not in {"refinery", "steel", "aluminum"}:
+        await cb.answer("⚠️ دوباره ساختمان را انتخاب کن. / Select the building again.", show_alert=True)
+        return
+    oldc = {"refinery":co2[3],"steel":co2[4],"aluminum":co2[5]}[building]
+    value = parse_num(cb.data[5:])
+    ok = await db.set_cap(country, building, value) if value is not None else False
     if ok:
-        eid = await db.push_undo(cb.from_user.id, f"سقف {d.get('cbt','')} {d.get('cc','')}", "cap", c=d.get("cc",""), bt=d.get("cbt",""), old=oldc)
+        eid = await db.push_undo(cb.from_user.id, f"سقف {building} {country}", "cap", c=country, bt=building, old=oldc)
         await cb.message.answer("✅ سقف جدید ثبت شد.", reply_markup=ikb([(f"↩️ برگردان به {oldc}", f"undo_{eid}")]))
     else: await cb.message.answer("❌", reply_markup=ak(cb))
     await state.clear(); await cans(cb)
@@ -1693,8 +1698,18 @@ async def capv_do(cb: CallbackQuery, state: FSMContext):
 async def cap_do(m: Message, state: FSMContext):
     d = await state.get_data()
     v = parse_num(m.text)
-    ok = await db.set_cap(d.get("cc",""), d.get("cbt",""), v) if v is not None else False
-    await m.answer("✅ سقف جدید ثبت شد." if ok else "❌ فقط عدد.", reply_markup=ak(m) if ok else ckb()); await state.clear()
+    country, building = d.get("cc", ""), d.get("cbt", "")
+    co = await db.get_country(country) if country else None
+    if v is None or not co or building not in {"refinery", "steel", "aluminum"}:
+        await m.answer("❌ عدد یا ساختمان نامعتبر است. / Invalid number or building.", reply_markup=ckb())
+        return
+    old = {"refinery":co[3], "steel":co[4], "aluminum":co[5]}[building]
+    if not await db.set_cap(country, building, v):
+        await m.answer("❌ سقف باید بین ۰ تا ۱۰۰ باشد. / Cap must be 0–100.", reply_markup=ckb())
+        return
+    eid = await db.push_undo(m.from_user.id, f"سقف {building} {country}", "cap", c=country, bt=building, old=old)
+    await m.answer(await localized(m, "✅ سقف جدید ثبت شد.", "✅ New cap saved."), reply_markup=ikb([(f"↩️ Restore {old}" if await language_of(m) == "en" else f"↩️ برگردان به {old}", f"undo_{eid}")]))
+    await state.clear()
 @dp.callback_query(F.data.startswith("sd_"))
 async def sd_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(sc_=cb.data[3:])
