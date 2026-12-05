@@ -136,6 +136,7 @@ async def test_wipe_confirmation_ignores_non_text_message(monkeypatch):
 async def test_undo_confirmation_escapes_custom_labels(monkeypatch):
     monkeypatch.setattr(main.db, "get_undo", AsyncMock(return_value=(1, 123, "R&D <test>", "info", {})))
     monkeypatch.setattr(main, "cans", AsyncMock())
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
     cb = SimpleNamespace(data="undo_1", from_user=SimpleNamespace(id=123), message=SimpleNamespace(answer=AsyncMock()))
     await main.undo_do(cb)
     text = cb.message.answer.await_args.args[0]
@@ -187,4 +188,15 @@ async def test_invalid_score_category_is_rejected(monkeypatch):
     state = SimpleNamespace(update_data=AsyncMock())
     await main.scc_t(cb, state)
     state.update_data.assert_not_awaited()
+    cb.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_statement_blacklist_rejects_unknown_country(monkeypatch):
+    monkeypatch.setattr(main.db, "get_country", AsyncMock(return_value=None))
+    add = AsyncMock()
+    monkeypatch.setattr(main.db, "bl_add", add)
+    cb = SimpleNamespace(data="bl_unknown", answer=AsyncMock())
+    await main.bl_do(cb)
+    add.assert_not_awaited()
     cb.answer.assert_awaited_once()

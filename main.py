@@ -1920,10 +1920,13 @@ async def aevents(m: Message):
 @dp.callback_query(F.data=="ev_m")
 async def ev_m(cb: CallbackQuery, state: FSMContext):
     await delmsg(cb)
-    await cb.message.answer("کلید رسانه، سپس ویدیو:", reply_markup=ikb([(label, f"md_{key}") for key,label in db.MEDIA_KEYS]+[("↩️ برگشت","bk_events")])); await cans(cb)
+    en = await language_of(cb) == "en"
+    pairs = [("➕ Custom key" if en and key == "md_custom" else key.replace("_", " ").title() if en else label, f"md_{key}") for key,label in db.MEDIA_KEYS]
+    pairs.append(("↩️ Back" if en else "↩️ برگشت", "bk_events"))
+    await cb.message.answer("Choose a media key, then upload a video:" if en else "کلید رسانه، سپس ویدیو:", reply_markup=ikb(pairs)); await cans(cb)
 @dp.callback_query(F.data=="md_md_custom")
 async def md_ck(cb: CallbackQuery, state: FSMContext):
-    await cb.message.answer("نام کلید (مثل missile_S-300PS):", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "نام کلید (مثل missile_S-300PS):", "Media key (for example missile_S-300PS):"), reply_markup=ckb())
     await state.set_state(A.mkey); await cans(cb)
 @dp.message(A.mkey)
 async def mkey_do(m: Message, state: FSMContext):
@@ -1931,39 +1934,47 @@ async def mkey_do(m: Message, state: FSMContext):
     if not key or len(key) > 100:
         await m.answer("❌ کلید معتبر تا ۱۰۰ نویسه بفرست. / Enter a key up to 100 characters.", reply_markup=ckb()); return
     await state.update_data(mk=key)
-    await m.answer("ویدیو بفرست:", reply_markup=ckb()); await state.set_state(A.media)
+    await m.answer(await localized(m, "ویدیو بفرست:", "Upload a video:"), reply_markup=ckb()); await state.set_state(A.media)
 @dp.callback_query(F.data.startswith("md_"))
 async def md_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(mk=cb.data[3:])
-    await cb.message.answer("ویدیو بفرست:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "ویدیو بفرست:", "Upload a video:"), reply_markup=ckb())
     await state.set_state(A.media); await cans(cb)
 @dp.message(A.media)
 async def media_do(m: Message, state: FSMContext):
-    if not m.video: await m.answer("❌ ویدیو بفرست.", reply_markup=ckb()); return
+    if not m.video: await m.answer(await localized(m, "❌ ویدیو بفرست.", "❌ Upload a video."), reply_markup=ckb()); return
     d = await state.get_data()
     oldf = await db.get_media(d["mk"])
     await db.set_media(d["mk"], m.video.file_id)
     eid = await db.push_undo(m.from_user.id, f"رسانه {d['mk']}", "media", key=d["mk"], old=oldf or "")
-    await m.answer(f"✅ {d['mk']} ذخیره شد.", reply_markup=ikb([("↩️ برگردان رسانه قبلی", f"undo_{eid}")]))
+    await m.answer(await localized(m, f"✅ {d['mk']} ذخیره شد.", f"✅ {d['mk']} saved."), reply_markup=ikb([("↩️ Restore previous media" if await language_of(m) == "en" else "↩️ برگردان رسانه قبلی", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data=="ev_b")
 async def ev_b(cb: CallbackQuery):
     await delmsg(cb)
-    await cb.message.answer("کشور (تغییر وضعیت):", reply_markup=ikb2([(c, f"bl_{c}") for c in await db.all_countries()]+[("↩️ برگشت","bk_events")])); await cans(cb)
+    lang = await language_of(cb)
+    await cb.message.answer("Choose a country to toggle statement access:" if lang == "en" else "کشور (تغییر وضعیت):", reply_markup=ikb2([(db.country_label(c, lang), f"bl_{c}") for c in await db.all_countries()]+[("↩️ Back" if lang == "en" else "↩️ برگشت","bk_events")])); await cans(cb)
 @dp.callback_query(F.data.startswith("bl_"))
 async def bl_do(cb: CallbackQuery):
     c = cb.data[3:]
-    if await db.bl_is(c): await db.bl_del(c); await cb.message.answer(f"✅ {c} آزاد شد.", reply_markup=ak(cb))
-    else: await db.bl_add(c); await cb.message.answer(f"🚫 {c} ممنوع شد.", reply_markup=ak(cb))
+    if not await db.get_country(c):
+        await cb.answer("Unknown country / کشور نامعتبر", show_alert=True); return
+    if await db.bl_is(c):
+        await db.bl_del(c)
+        text = await localized(cb, f"✅ {c} آزاد شد.", f"✅ Statements enabled for {db.country_label(c, 'en')}.")
+    else:
+        await db.bl_add(c)
+        text = await localized(cb, f"🚫 {c} ممنوع شد.", f"🚫 Statements disabled for {db.country_label(c, 'en')}.")
+    await cb.message.answer(text, reply_markup=ak(cb))
     await cans(cb)
 @dp.callback_query(F.data=="ev_a")
 async def ev_a(cb: CallbackQuery):
     ls = await db.get_logs(t="army", lim=10)
     await delmsg(cb)
-    if not ls: await cb.message.answer("لاگ ارتشی نیست.", reply_markup=ak(cb)); await cans(cb); return
+    if not ls: await cb.message.answer(await localized(cb, "لاگ ارتشی نیست.", "No army logs yet."), reply_markup=ak(cb)); await cans(cb); return
     for lid,et,det,co,imp,cat in ls:
         await safe_send(cb, f"#{lid} [{et}] — {co or '—'}\n{det}\n📅 {str(cat)[:16]}")
-        await cb.message.answer("↳", reply_markup=ikb([("🗑 حذف", f"dl_{lid}")]))
+        await cb.message.answer("↳", reply_markup=ikb([("🗑 Delete" if await language_of(cb) == "en" else "🗑 حذف", f"dl_{lid}")]))
     await cans(cb)
 
 @dp.message(F.text=="📊 اقتصاد و امتیاز")
@@ -1975,46 +1986,51 @@ async def aecon(m: Message):
 @dp.callback_query(F.data=="ec_s")
 async def ec_s(cb: CallbackQuery):
     await delmsg(cb)
-    await cb.message.answer("کشور:", reply_markup=ikb2([(c, f"sc_{c}") for c in await db.all_countries()]+[("↩️ برگشت","bk_econ")])); await cans(cb)
+    lang = await language_of(cb)
+    await cb.message.answer("Country:" if lang == "en" else "کشور:", reply_markup=ikb2([(db.country_label(c, lang), f"sc_{c}") for c in await db.all_countries()]+[("↩️ Back" if lang == "en" else "↩️ برگشت","bk_econ")])); await cans(cb)
 @dp.callback_query(F.data=="ec_b")
 async def ec_b(cb: CallbackQuery):
     s = await db.get_scores()
+    en = await language_of(cb) == "en"
     if not s:
-        await cb.message.answer("خالی.", reply_markup=ak(cb)); await cans(cb); return
-    lines = ["🏆 <b>جدول امتیازها</b>"]
+        await cb.message.answer("No scores yet." if en else "خالی.", reply_markup=ak(cb)); await cans(cb); return
+    lines = ["🏆 Leaderboard" if en else "🏆 جدول امتیازها"]
     for i,(c,p) in enumerate(s):
-        lines.append(f"\n{i+1}. <b>{c}</b>: مجموع {p:,.0f}")
+        lines.append(f"\n{i+1}. {db.country_label(c, 'en') if en else c}: {'total' if en else 'مجموع'} {p:,.0f}")
         for cat,cp in await db.scores_detail(c):
-            lines.append(f"   • {cat}: {cp:,.0f}")
+            lines.append(f"   • {SC_CATS_EN.get(cat, cat) if en else cat}: {cp:,.0f}")
     await safe_send(cb, "\n".join(lines), ak(cb))
     await cans(cb)
 @dp.callback_query(F.data=="ec_t")
 async def ec_t(cb: CallbackQuery):
     ts = await db.all_trades()
-    txt = "📦 تریدها:\n" + "\n".join(f"#{i} {fc} به {tc} | {fmt(fv)} {fg} در برابر {fmt(tv)} {tg} [{st}]" for i,fc,tc,fg,fv,tg,tv,st in ts) if ts else "خالی."
+    en = await language_of(cb) == "en"
+    txt = (("📦 Trades:\n" if en else "📦 تریدها:\n") + "\n".join(f"#{i} {db.country_label(fc, 'en') if en else fc} {'→' if en else 'به'} {db.country_label(tc, 'en') if en else tc} | {fmt(fv)} {fg} {'for' if en else 'در برابر'} {fmt(tv)} {tg} [{st}]" for i,fc,tc,fg,fv,tg,tv,st in ts)) if ts else ("No trades yet." if en else "خالی.")
     await cb.message.answer(txt, reply_markup=ak(cb)); await cans(cb)
 @dp.callback_query(F.data=="ec_l")
 async def ec_l(cb: CallbackQuery):
     await delmsg(cb)
-    opts = [("🪖 لشکرکشی","lg_march"), ("💥 موشک","lg_missile"), ("🤝 ترید","lg_trade"), ("🎭 رول","lg_role"), ("📢 بیانیه","lg_tweet"), ("🪖 ارتش","lg_army"), ("📊 همه","lg_all")]
-    await cb.message.answer("نوع لاگ:", reply_markup=ikb2(opts+[("↩️ برگشت","bk_econ")])); await cans(cb)
+    en = await language_of(cb) == "en"
+    labels = ("🪖 March", "💥 Missile", "🤝 Trade", "🎭 Roleplay", "📢 Statement", "🪖 Army", "📊 All") if en else ("🪖 لشکرکشی", "💥 موشک", "🤝 ترید", "🎭 رول", "📢 بیانیه", "🪖 ارتش", "📊 همه")
+    opts = list(zip(labels, ("lg_march", "lg_missile", "lg_trade", "lg_role", "lg_tweet", "lg_army", "lg_all"), strict=True))
+    await cb.message.answer("Log type:" if en else "نوع لاگ:", reply_markup=ikb2(opts+[("↩️ Back" if en else "↩️ برگشت","bk_econ")])); await cans(cb)
 @dp.callback_query(F.data.startswith("lg_"))
 async def lg_do(cb: CallbackQuery):
     t = cb.data[3:]
     ls = await db.get_logs(t=(None if t=="all" else t), lim=20)
     await delmsg(cb)
-    if not ls: await cb.message.answer("لاگی نیست.", reply_markup=ak(cb)); await cans(cb); return
+    if not ls: await cb.message.answer(await localized(cb, "لاگی نیست.", "No logs found."), reply_markup=ak(cb)); await cans(cb); return
     for lid,et,det,co,imp,cat in ls:
         await safe_send(cb, f"#{lid} [{et}] — {co or '—'} | 📅 {str(cat)[:16]}\n\n{det}")
-        await cb.message.answer("↳", reply_markup=ikb([("🗑 حذف", f"dl_{lid}")]))
+        await cb.message.answer("↳", reply_markup=ikb([("🗑 Delete" if await language_of(cb) == "en" else "🗑 حذف", f"dl_{lid}")]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("dl_"))
 async def dl_do(cb: CallbackQuery):
     await db.del_log(int(cb.data[3:]))
-    await cb.message.answer("✅ پاک شد.", reply_markup=ak(cb)); await cans(cb)
+    await cb.message.answer(await localized(cb, "✅ پاک شد.", "✅ Deleted."), reply_markup=ak(cb)); await cans(cb)
 @dp.callback_query(F.data=="ec_q")
 async def ec_q(cb: CallbackQuery, state: FSMContext):
-    await cb.message.answer("کلیدواژه:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "کلیدواژه:", "Search keyword:"), reply_markup=ckb())
     await state.set_state(A.slog); await cans(cb)
 @dp.message(A.slog)
 async def slog_do(m: Message, state: FSMContext):
@@ -2022,9 +2038,9 @@ async def slog_do(m: Message, state: FSMContext):
     if not keyword or len(keyword) > 100:
         await m.answer("❌ کلیدواژهٔ معتبر تا ۱۰۰ نویسه بفرست. / Enter a keyword up to 100 characters.", reply_markup=ckb()); return
     ls = await db.search_logs(keyword)
-    if not ls: await m.answer("نتیجه‌ای نیست.", reply_markup=ak(m)); await state.clear(); return
+    if not ls: await m.answer(await localized(m, "نتیجه‌ای نیست.", "No results."), reply_markup=ak(m)); await state.clear(); return
     for lid,et,det,co,imp,cat in ls:
-        await m.answer(f"#{lid} [{et}] — {co or '—'}\n{det[:1500]}\n📅 {str(cat)[:16]}", reply_markup=ikb([("🗑 حذف", f"dl_{lid}")]))
+        await m.answer(f"#{lid} [{et}] — {co or '—'}\n{det[:1500]}\n📅 {str(cat)[:16]}", reply_markup=ikb([("🗑 Delete" if await language_of(m) == "en" else "🗑 حذف", f"dl_{lid}")]))
     await state.clear()
 
 @dp.message(F.text=="🔐 امنیت و ریست")
@@ -2055,18 +2071,18 @@ async def wa_do(m: Message, state: FSMContext):
 @dp.callback_query(F.data=="undo_menu")
 async def undo_menu(cb: CallbackQuery):
     rows = await db.list_undo(cb.from_user.id, 6)
-    if not rows: await cb.message.answer("↩️ موردی برای برگرداندن نیست.", reply_markup=ak(cb)); await cans(cb); return
-    await cb.message.answer("↩️ آخرین کارهای تو — برای برگرداندن بزن:", reply_markup=ikb([(f"{lab} | {str(ct)[:16]}", f"undo_{i}") for i,lab,k,ct in rows]))
+    if not rows: await cb.message.answer(await localized(cb, "↩️ موردی برای برگرداندن نیست.", "↩️ No changes to undo."), reply_markup=ak(cb)); await cans(cb); return
+    await cb.message.answer(await localized(cb, "↩️ آخرین کارهای تو — برای برگرداندن بزن:", "↩️ Your recent changes — select one to undo:"), reply_markup=ikb([(f"{lab} | {str(ct)[:16]}", f"undo_{i}") for i,lab,k,ct in rows]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("undox_"))
 async def undox_do(cb: CallbackQuery):
     eid = int(cb.data[6:])
     row = await db.get_undo(eid)
     if not row:
-        await cb.message.answer("⚠️ این مورد پیدا نشد یا قبلاً برگردانده شده.", reply_markup=ak(cb)); await cans(cb); return
+        await cb.message.answer(await localized(cb, "⚠️ این مورد پیدا نشد یا قبلاً برگردانده شده.", "⚠️ This change is missing or was already undone."), reply_markup=ak(cb)); await cans(cb); return
     _id, admin_tg, label, kind, args = row
     if admin_tg != cb.from_user.id:
-        try: await cb.answer("⛔ فقط همان ادمین می‌تواند برگرداند.", show_alert=True)
+        try: await cb.answer(await localized(cb, "⛔ فقط همان ادمین می‌تواند برگرداند.", "⛔ Only the administrator who made this change can undo it."), show_alert=True)
         except Exception: pass
         return
     try:
@@ -2100,10 +2116,11 @@ async def undox_do(cb: CallbackQuery):
             await db.restore_yield_state(args["s"])
         else: raise ValueError(kind)
         await db.del_undo(eid)
-        await cb.message.answer(f"✅ <b>برگشت موفق</b>\n↩️ «{html.escape(label)}» به حالت قبل برگشت.", parse_mode="HTML", reply_markup=ak(cb))
+        text = await localized(cb, f"✅ <b>برگشت موفق</b>\n↩️ «{html.escape(label)}» به حالت قبل برگشت.", f"✅ <b>Undo complete</b>\n↩️ Restored: {html.escape(label)}")
+        await cb.message.answer(text, parse_mode="HTML", reply_markup=ak(cb))
     except Exception as e:
         LOGGER.exception("Undo failed kind=%s id=%s", kind, eid)
-        await cb.message.answer(f"⚠️ <b>برگرداندن ناموفق</b>\n{html.escape(str(e))}", parse_mode="HTML", reply_markup=ak(cb))
+        await cb.message.answer(await localized(cb, f"⚠️ <b>برگرداندن ناموفق</b>\n{html.escape(str(e))}", f"⚠️ <b>Undo failed</b>\n{html.escape(str(e))}"), parse_mode="HTML", reply_markup=ak(cb))
     await cans(cb)
 
 @dp.callback_query(F.data.startswith("undo_"))
@@ -2111,13 +2128,15 @@ async def undo_do(cb: CallbackQuery):
     eid = int(cb.data[5:])
     row = await db.get_undo(eid)
     if not row:
-        await cb.message.answer("⚠️ این مورد پیدا نشد یا قبلاً برگردانده شده.", reply_markup=ak(cb)); await cans(cb); return
+        await cb.message.answer(await localized(cb, "⚠️ این مورد پیدا نشد یا قبلاً برگردانده شده.", "⚠️ This change is missing or was already undone."), reply_markup=ak(cb)); await cans(cb); return
     _id, admin_tg, label, kind, args = row
     if admin_tg != cb.from_user.id:
-        try: await cb.answer("⛔ فقط همان ادمین می‌تواند برگرداند.", show_alert=True)
+        try: await cb.answer(await localized(cb, "⛔ فقط همان ادمین می‌تواند برگرداند.", "⛔ Only the administrator who made this change can undo it."), show_alert=True)
         except Exception: pass
         return
-    await cb.message.answer(f"⚠️ <b>تایید برگرداندن</b>\n↩️ {html.escape(label)}\nمطمئنی می‌خواهی به حالت قبل برگردد؟", parse_mode="HTML", reply_markup=ikb2([("✅ بله، برگردان", f"undox_{eid}"), ("❌ انصراف", "cancel_op")]))
+    en = await language_of(cb) == "en"
+    text = f"⚠️ <b>Confirm undo</b>\n↩️ {html.escape(label)}\nRestore the previous value?" if en else f"⚠️ <b>تایید برگرداندن</b>\n↩️ {html.escape(label)}\nمطمئنی می‌خواهی به حالت قبل برگردد؟"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb2([("✅ Restore" if en else "✅ بله، برگردان", f"undox_{eid}"), ("❌ Cancel" if en else "❌ انصراف", "cancel_op")]))
     await cans(cb)
 
 MODIF_TARGETS = [("tax_income","مالیات"),("export_income","صادرات"),("money","خزانه"),("oil","نفت"),("steel","فولاد"),("aluminum","آلومینیوم"),("prod_refinery","تولید نفت"),("prod_steel","تولید فولاد"),("prod_aluminum","تولید آلومینیوم"),("train_aviation","تربیت خلبان"),("bank","بانک"),("satisfaction","رضایت"),("pers_0","شبه‌نظامیان"),("pers_1","سرباز وظیفه"),("pers_2","اسنایپر"),("pers_3","یگان ویژه"),("pers_4","نیرو نخبه"),("pil_1","خلبان لول ۱"),("pil_2","خلبان لول ۲"),("pil_3","خلبان لول ۳"),("pil_4","خلبان لول ۴"),("pil_5","خلبان لول ۵")]
