@@ -1667,16 +1667,30 @@ async def blv_save(m: Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("cap_"))
 async def cap_t(cb: CallbackQuery, state: FSMContext):
     c = cb.data[4:]; co = await db.get_country(c)
+    if not co:
+        await cb.answer("Unknown country / کشور نامعتبر", show_alert=True); return
     await delmsg(cb)
-    await cb.message.answer(f"🔧 <b>سقف ارتقا {c}</b>\n🏭 پالایشگاه: {co[3]}\n🪨 فولاد: {co[4]}\n⚙️ آلومینیوم: {co[5]}", parse_mode="HTML", reply_markup=ikb3([("🏭 پالایشگاه", f"capb_{c}_refinery"), ("🪨 فولاد", f"capb_{c}_steel"), ("⚙️ آلومینیوم", f"capb_{c}_aluminum"), ("↩️ برگشت", f"cs_{c}")]))
+    en = await language_of(cb) == "en"
+    title = db.country_label(c, "en") if en else c
+    text = f"🔧 <b>Upgrade caps — {title}</b>\n🏭 Refinery: {co[3]}\n🪨 Steel: {co[4]}\n⚙️ Aluminum: {co[5]}" if en else f"🔧 <b>سقف ارتقا {c}</b>\n🏭 پالایشگاه: {co[3]}\n🪨 فولاد: {co[4]}\n⚙️ آلومینیوم: {co[5]}"
+    pairs = [("🏭 Refinery" if en else "🏭 پالایشگاه", f"capb_{c}_refinery"), ("🪨 Steel" if en else "🪨 فولاد", f"capb_{c}_steel"), ("⚙️ Aluminum" if en else "⚙️ آلومینیوم", f"capb_{c}_aluminum"), ("↩️ Back" if en else "↩️ برگشت", f"cs_{c}")]
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb3(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("capb_"))
 async def capb_t(cb: CallbackQuery, state: FSMContext):
     _, c, bt = cb.data.split("_", 2)
+    if bt not in {"refinery", "steel", "aluminum"}:
+        await cb.answer("Invalid building / ساختمان نامعتبر", show_alert=True); return
     await state.update_data(cc=c, cbt=bt)
     names = {"refinery":"پالایشگاه","steel":"فولاد","aluminum":"آلومینیوم"}
-    co = await db.get_country(c); cur = {"refinery":co[3],"steel":co[4],"aluminum":co[5]}[bt]
-    await cb.message.answer(f"🔧 سقف {names[bt]} برای {c}: الان {cur}\nعدد جدید یا دکمه:", parse_mode="HTML", reply_markup=ikb3([(str(x), f"capv_{x}") for x in (5,10,15,20,25,30,35)] + [("❌ لغو","cancel_op")]))
+    co = await db.get_country(c)
+    if not co:
+        await cb.answer("Unknown country / کشور نامعتبر", show_alert=True); return
+    cur = {"refinery":co[3],"steel":co[4],"aluminum":co[5]}[bt]
+    en = await language_of(cb) == "en"
+    label = {"refinery":"Refinery", "steel":"Steel", "aluminum":"Aluminum"}[bt] if en else names[bt]
+    text = f"🔧 {label} cap for {db.country_label(c, 'en')}: currently {cur}\nEnter a new number or tap one:" if en else f"🔧 سقف {label} برای {c}: الان {cur}\nعدد جدید یا دکمه:"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb3([(str(x), f"capv_{x}") for x in (5,10,15,20,25,30,35)] + [("❌ Cancel" if en else "❌ لغو","cancel_op")]))
     await state.set_state(A.cap); await cans(cb)
 @dp.callback_query(F.data.startswith("capv_"))
 async def capv_do(cb: CallbackQuery, state: FSMContext):
@@ -1713,12 +1727,16 @@ async def cap_do(m: Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("sd_"))
 async def sd_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(sc_=cb.data[3:])
-    await cb.message.answer("ساید جدید:", reply_markup=ikb2([("ناتو","sn_ناتو"),("پیمان مسکو","sn_پیمان مسکو"),("پیمان شانگهای","sn_پیمان شانگهای"),("بی‌طرف","sn_بی‌طرف")]))
+    en = await language_of(cb) == "en"
+    pairs = [("NATO" if en else "ناتو","sn_ناتو"),("Moscow Pact" if en else "پیمان مسکو","sn_پیمان مسکو"),("Shanghai Pact" if en else "پیمان شانگهای","sn_پیمان شانگهای"),("Neutral" if en else "بی‌طرف","sn_بی‌طرف")]
+    await cb.message.answer("New faction:" if en else "ساید جدید:", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("sn_"))
 async def sn_do(cb: CallbackQuery, state: FSMContext):
     d = await state.get_data(); ok,msg = await db.change_side(d.get("sc_",""), cb.data[3:])
-    await cb.message.answer(("✅ " if ok else "❌ ")+msg, reply_markup=ak(cb)); await state.clear(); await cans(cb)
+    en = await language_of(cb) == "en"
+    text = ("✅ Faction changed." if ok else "❌ This country cannot change faction.") if en else ("✅ " if ok else "❌ ")+msg
+    await cb.message.answer(text, reply_markup=ak(cb)); await state.clear(); await cans(cb)
 @dp.callback_query(F.data.startswith("ab_"))
 async def ab_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(ab_c=cb.data[3:])

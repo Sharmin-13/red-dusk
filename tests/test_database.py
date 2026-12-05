@@ -147,6 +147,12 @@ async def test_turn_preview_matches_engine_without_mutating_game(database, monke
 
 
 @pytest.mark.asyncio
+async def test_faction_change_rejects_unknown_country_and_side(database):
+    assert (await db.change_side("unknown", "ناتو"))[0] is False
+    assert (await db.change_side("عراق", "unknown"))[0] is False
+
+
+@pytest.mark.asyncio
 async def test_country_reset_closes_open_offers(database):
     await db.set_units("ایران", "Shahab-3", 3)
     assert await db.add_listing("ایران", "Shahab-3", 1, 1000)

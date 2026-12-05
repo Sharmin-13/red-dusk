@@ -833,6 +833,8 @@ async def score_of(c):
         cur = await db.execute("SELECT COALESCE(SUM(pts),0) FROM scores WHERE country=?",(c,)); return (await cur.fetchone())[0]
 async def change_side(c,side):
     co = await get_country(c)
+    if not co or side not in {*SIDE_GENERIC, "بی‌طرف"}:
+        return False,"کشور یا ساید نامعتبر است"
     if co[8]: return False,f"{c} قفل ایدئولوژیک دارد و نمی‌تواند ساید عوض کند"
     async with _db() as db:
         await db.execute("UPDATE countries SET side=? WHERE name=?",(side,c)); await db.commit(); return True,"ساید تغییر کرد"
