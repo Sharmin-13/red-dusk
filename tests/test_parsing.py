@@ -14,6 +14,12 @@ def test_parse_decimal_without_turning_it_into_tenfold_value():
     assert parse_num("1.5") is None
 
 
+def test_parse_rejects_numbers_outside_finite_float_range():
+    assert parse_float("1e10000") is None
+    assert parse_float("-1e10000") is None
+    assert parse_num("1e10000") is None
+
+
 def test_parse_signed_modes():
     assert parse_signed("+10%") == (10.0, "pct")
     assert parse_signed("-500") == (-500.0, "rel")

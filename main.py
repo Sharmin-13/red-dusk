@@ -4,6 +4,7 @@ import asyncio
 import html
 import logging
 import logging.handlers
+import math
 import random
 import secrets
 from decimal import Decimal, InvalidOperation
@@ -130,7 +131,13 @@ def parse_float(s):
         value = Decimal(text)
     except InvalidOperation:
         return None
-    return float(value) if value.is_finite() else None
+    if not value.is_finite():
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def parse_num(s):
@@ -1149,7 +1156,7 @@ async def ag_t(cb: CallbackQuery):
 @dp.callback_query(F.data=="op_set")
 async def op_set(cb: CallbackQuery, state: FSMContext):
     price = await db.get_oil_price()
-    await cb.message.answer(f"🛢 قیمت فعلی نفت: {fmt(price)}$\nقیمت جدید را وارد کن (عدد):", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, f"🛢 قیمت فعلی نفت: {fmt(price)}$\nقیمت جدید را وارد کن (عدد):", f"🛢 Current oil price: ${fmt(price)}\nEnter the new price (number):"), reply_markup=ckb())
     await state.set_state(A.opec_price); await cans(cb)
 @dp.message(A.opec_price)
 async def op_price(m: Message, state: FSMContext):
@@ -1159,7 +1166,8 @@ async def op_price(m: Message, state: FSMContext):
     await db.set_oil_price(price)
     await db.log_event("opec", f"قیمت نفت به {fmt(price)} دلار تغییر کرد", None, "high")
     eid = await db.push_undo(m.from_user.id, "قیمت نفت", "oil", old=oldp)
-    await m.answer(f"✅ قیمت نفت به {fmt(price)}$ تغییر کرد.", reply_markup=ikb([(f"↩️ برگردان به {fmt(oldp)}$", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    await m.answer(f"✅ Oil price changed to ${fmt(price)}." if en else f"✅ قیمت نفت به {fmt(price)}$ تغییر کرد.", reply_markup=ikb([(f"↩️ Restore ${fmt(oldp)}" if en else f"↩️ برگردان به {fmt(oldp)}$", f"undo_{eid}")]))
     await state.clear()
 
 
@@ -1427,30 +1435,39 @@ async def pe_t(cb: CallbackQuery, state: FSMContext):
     c = cb.data[3:]
     await state.update_data(pec=c)
     await delmsg(cb)
-    btns = [(x, f"pec_{i}_{c}") for i,x in enumerate(db.PERSONNEL_CATS)]
-    btns += [(f"✈️ خلبان لول {lv}", f"ppl_{lv}_{c}") for lv in range(1,6)]
-    btns.append(("↩️ برگشت", f"cs_{c}"))
-    await cb.message.answer(f"👥 پادگان {c} — کدام را تنظیم کنم؟", reply_markup=ikb2(btns)); await cans(cb)
+    en = await language_of(cb) == "en"
+    btns = [(db.PERSONNEL_EN[x] if en else x, f"pec_{i}_{c}") for i,x in enumerate(db.PERSONNEL_CATS)]
+    btns += [(f"✈️ Pilot level {lv}" if en else f"✈️ خلبان لول {lv}", f"ppl_{lv}_{c}") for lv in range(1,6)]
+    btns.append(("↩️ Back" if en else "↩️ برگشت", f"cs_{c}"))
+    title = db.country_label(c, "en") if en else c
+    await cb.message.answer(f"👥 {'Barracks' if en else 'پادگان'} {title} — {'what would you edit?' if en else 'کدام را تنظیم کنم؟'}", reply_markup=ikb2(btns)); await cans(cb)
 @dp.callback_query(F.data.startswith("pec_"))
 async def pec_t(cb: CallbackQuery, state: FSMContext):
     _, idx, c = cb.data.split("_", 2)
-    await state.update_data(cat=db.PERSONNEL_CATS[int(idx)], pec=c)
-    await cb.message.answer(f"👥 <b>{db.PERSONNEL_CATS[int(idx)]}</b> — {c}\n\nعدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از مقدار فعلی\nمثال: 240000 یا +1000 یا -500 یا +10%", parse_mode="HTML", reply_markup=ckb())
+    category = db.PERSONNEL_CATS[int(idx)]
+    await state.update_data(cat=category, pec=c)
+    en = await language_of(cb) == "en"
+    label = db.PERSONNEL_EN[category] if en else category
+    guide = "Plain number: replace | plus: add | minus: subtract | percent: change by that share of current value\nExample: 240000, +1000, -500, or +10%" if en else "عدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از مقدار فعلی\nمثال: 240000 یا +1000 یا -500 یا +10%"
+    await cb.message.answer(f"👥 <b>{label}</b> — {db.country_label(c, 'en') if en else c}\n\n{guide}", parse_mode="HTML", reply_markup=ckb())
     await state.set_state(A.pe); await cans(cb)
 @dp.callback_query(F.data.startswith("ppl_"))
 async def ppl_t(cb: CallbackQuery, state: FSMContext):
     _, lv, c = cb.data.split("_", 2)
     await state.update_data(cat=f"__pilot_{lv}", pec=c)
-    await cb.message.answer(f"✈️ <b>خلبان لول {lv}</b> — {c}\n\nعدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از مقدار فعلی", parse_mode="HTML", reply_markup=ckb())
+    en = await language_of(cb) == "en"
+    guide = "Plain number: replace | plus: add | minus: subtract | percent: change by that share of current value" if en else "عدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از مقدار فعلی"
+    await cb.message.answer(f"✈️ <b>{'Pilot level' if en else 'خلبان لول'} {lv}</b> — {db.country_label(c, 'en') if en else c}\n\n{guide}", parse_mode="HTML", reply_markup=ckb())
     await state.set_state(A.pe); await cans(cb)
 @dp.message(A.pe)
 async def pe_do(m: Message, state: FSMContext):
     d = await state.get_data()
     c = d.get("pec"); cat = d.get("cat")
     if not c or not cat:
-        await m.answer("❌ ابتدا از منوی کشورها، 👥 پادگان، کشور را انتخاب کن.", reply_markup=ak(m)); await state.clear(); return
+        await m.answer(await localized(m, "❌ ابتدا از منوی کشورها، 👥 پادگان، کشور را انتخاب کن.", "❌ Choose a country from Countries → Barracks first."), reply_markup=ak(m)); await state.clear(); return
     v, mode = parse_signed(m.text)
-    if v is None: await m.answer("❌ عدد معتبر بنویس.", reply_markup=ckb()); return
+    if v is None: await m.answer(await localized(m, "❌ عدد معتبر بنویس.", "❌ Enter a valid number."), reply_markup=ckb()); return
+    en = await language_of(m) == "en"
     if cat.startswith("__pilot_"):
         lv = int(cat.replace("__pilot_",""))
         cur = (await db.get_pilots(c)).get(lv, 0)
@@ -1458,37 +1475,49 @@ async def pe_do(m: Message, state: FSMContext):
         else:
             delta = int(v) if mode == "rel" else int(cur * v / 100.0)
             new = await db.adjust_pilots(c, lv, delta)
+            delta = new - cur
         eid = await db.push_undo(m.from_user.id, f"خلبان لول {lv} {c}", "pilots", c=c, lv=lv, old=cur)
-        await m.answer(f"🎉 <b>خلبان لول {lv}</b> در {c}\n{'➕' if delta>=0 else '➖'} تغییر: {delta:+,}\n👥 مقدار جدید: <b>{new:,}</b>", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
+        label = f"Pilot level {lv}" if en else f"خلبان لول {lv}"
+        text = f"🎉 <b>{label}</b> — {db.country_label(c, 'en') if en else c}\n{'➕' if delta>=0 else '➖'} {'Change' if en else 'تغییر'}: {delta:+,}\n👥 {'New total' if en else 'مقدار جدید'}: <b>{new:,}</b>"
+        await m.answer(text, parse_mode="HTML", reply_markup=ikb([(f"↩️ Restore to {cur:,}" if en else f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
     else:
         cur = (await db.get_personnel(c)).get(cat, 0)
         if mode == "abs": new = int(v); await db.set_personnel(c, cat, new); delta = new - cur
         else:
             delta = int(v) if mode == "rel" else int(cur * v / 100.0)
             new = await db.adjust_personnel(c, cat, delta)
+            delta = new - cur
         eid = await db.push_undo(m.from_user.id, f"{cat} {c}", "personnel", c=c, cat=cat, old=cur)
-        await m.answer(f"🎉 <b>{cat}</b> در {c}\n{'➕' if delta>=0 else '➖'} تغییر: {delta:+,}\n👥 مقدار جدید: <b>{new:,}</b>", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
+        label = db.PERSONNEL_EN[cat] if en else cat
+        text = f"🎉 <b>{label}</b> — {db.country_label(c, 'en') if en else c}\n{'➕' if delta>=0 else '➖'} {'Change' if en else 'تغییر'}: {delta:+,}\n👥 {'New total' if en else 'مقدار جدید'}: <b>{new:,}</b>"
+        await m.answer(text, parse_mode="HTML", reply_markup=ikb([(f"↩️ Restore to {cur:,}" if en else f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("uq_"))
 async def uq_t(cb: CallbackQuery):
     c = cb.data[3:]
     await delmsg(cb)
-    await cb.message.answer(f"🎯 تجهیزات {c} — کدام دسته؟", reply_markup=ikb2([
-        ("🪖 زمینی", f"uqc_{c}_g"), ("🛡 پدافند", f"uqc_{c}_d"), ("✈️ هوایی", f"uqc_{c}_a"),
-        ("🌊 دریایی", f"uqc_{c}_s"), ("🚀 موشکی", f"uqc_{c}_m"), ("↩️ برگشت", f"cs_{c}")]))
+    en = await language_of(cb) == "en"
+    labels = ("🪖 Ground", "🛡 Air defense", "✈️ Air", "🌊 Naval", "🚀 Munitions") if en else ("🪖 زمینی", "🛡 پدافند", "✈️ هوایی", "🌊 دریایی", "🚀 موشکی")
+    pairs = [(label, f"uqc_{c}_{cat}") for label, cat in zip(labels, ("g", "d", "a", "s", "m"), strict=True)]
+    pairs.append(("↩️ Back" if en else "↩️ برگشت", f"cs_{c}"))
+    await cb.message.answer(f"🎯 {'Equipment' if en else 'تجهیزات'} {db.country_label(c, 'en') if en else c} — {'which category?' if en else 'کدام دسته؟'}", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("uqc_"))
 async def uqc_t(cb: CallbackQuery, state: FSMContext):
     _, c, cat = cb.data.split("_", 2)
+    if cat not in db.CATS:
+        await cb.answer("Invalid category / دسته نامعتبر", show_alert=True); return
     um = await db.units_map(c)
     names = [nn for nn,v in um.items() if v["cat"]==cat]
     uq = await db.get_units_dict(c)
     await state.update_data(uq_c=c, uq_list=names)
     await delmsg(cb)
     opts = [(f"{nn}: {uq.get(nn,0):,}", f"uqu_{i}") for i,nn in enumerate(names)]
-    opts.append(("↩️ دسته‌ها", f"uq_{c}"))
+    en = await language_of(cb) == "en"
+    opts.append(("↩️ Categories" if en else "↩️ دسته‌ها", f"uq_{c}"))
     for i in range(0, len(opts), 40):
-        await cb.message.answer(f"🎯 {db.CATS[cat][1]} — بزن تا تعدادش را عوض کنی:", reply_markup=ikb(opts[i:i+40]))
+        label = db.CAT_HEADERS_EN[cat] if en else db.CATS[cat][1]
+        await cb.message.answer(f"🎯 {label} — {'select equipment to change its quantity:' if en else 'بزن تا تعدادش را عوض کنی:'}", reply_markup=ikb(opts[i:i+40]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("uqu_"))
 async def uqu_t(cb: CallbackQuery, state: FSMContext):
@@ -1497,38 +1526,47 @@ async def uqu_t(cb: CallbackQuery, state: FSMContext):
     if i >= len(names): await cans(cb); return
     await state.update_data(uq_name=names[i])
     q = await db.get_unit_qty(c, names[i])
-    await cb.message.answer(f"🎯 <b>{html.escape(names[i])}</b> — موجودی فعلی: {q:,}\n\nعدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از موجودی فعلی\nمثال: +5 یا -2 یا 10 یا +20%", parse_mode="HTML", reply_markup=ckb())
+    en = await language_of(cb) == "en"
+    guide = "Plain number: replace | plus: add | minus: subtract | percent: change by that share of current quantity\nExample: +5, -2, 10, or +20%" if en else "عدد ساده: جایگزین | با مثبت: اضافه | با منفی: کم | با درصد: همان درصد از موجودی فعلی\nمثال: +5 یا -2 یا 10 یا +20%"
+    await cb.message.answer(f"🎯 <b>{html.escape(names[i])}</b> — {'Current quantity' if en else 'موجودی فعلی'}: {q:,}\n\n{guide}", parse_mode="HTML", reply_markup=ckb())
     await state.set_state(A.ue_state); await cans(cb)
 @dp.message(A.ue_state)
 async def ue_save(m: Message, state: FSMContext):
     d = await state.get_data()
     c = d.get("uq_c",""); name = d.get("uq_name","")
     if not c or not name:
-        await m.answer("❌ ابتدا از منوی کشور → 🎯 تجهیزات، یونیت را انتخاب کن.", reply_markup=ak(m)); await state.clear(); return
+        await m.answer(await localized(m, "❌ ابتدا از منوی کشور → 🎯 تجهیزات، یونیت را انتخاب کن.", "❌ Select equipment from the country menu first."), reply_markup=ak(m)); await state.clear(); return
     v, mode = parse_signed(m.text)
-    if v is None: await m.answer("❌ عدد معتبر بنویس.", reply_markup=ckb()); return
+    if v is None: await m.answer(await localized(m, "❌ عدد معتبر بنویس.", "❌ Enter a valid number."), reply_markup=ckb()); return
     cur = await db.get_unit_qty(c, name)
     if mode == "abs": new = int(v); delta = new - cur
     else:
         delta = int(v) if mode == "rel" else int(cur * v / 100.0)
         new = max(0, cur + delta)
+        delta = new - cur
     await db.set_units(c, name, new)
     await db.log_event("units", f"{c}: {name} تغییر {delta:+,} | موجودی {new:,}", c)
     eid = await db.push_undo(m.from_user.id, f"{name} {c}", "units", c=c, unit=name, old=cur)
-    await m.answer(f"🎉 <b>{html.escape(name)}</b> در {c}\n{'➕' if delta>=0 else '➖'} تغییر: {delta:+,}\n📦 موجودی جدید: <b>{new:,}</b>", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    text = f"🎉 <b>{html.escape(name)}</b> — {db.country_label(c, 'en') if en else c}\n{'➕' if delta>=0 else '➖'} {'Change' if en else 'تغییر'}: {delta:+,}\n📦 {'New quantity' if en else 'موجودی جدید'}: <b>{new:,}</b>"
+    await m.answer(text, parse_mode="HTML", reply_markup=ikb([(f"↩️ Restore to {cur:,}" if en else f"↩️ برگردان به {cur:,}", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("inf_"))
 async def inf_t(cb: CallbackQuery, state: FSMContext):
     await state.update_data(ic=cb.data[4:])
-    await cb.message.answer("متن اینفو:", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "متن اینفو:", "Country information text:"), reply_markup=ckb())
     await state.set_state(A.inf); await cans(cb)
 @dp.message(A.inf)
 async def inf_do(m: Message, state: FSMContext):
     d = await state.get_data()
+    if m.text is None or len(m.text) > 2000:
+        await m.answer(await localized(m, "❌ متن معتبر بفرست (حداکثر ۲۰۰۰ نویسه).", "❌ Send text up to 2,000 characters."), reply_markup=ckb())
+        return
     oldi = (await db.get_country(d["ic"]))[11]
-    await db.set_info(d["ic"], m.text)
+    await db.set_info(d["ic"], m.text.strip())
     eid = await db.push_undo(m.from_user.id, f"اینفو {d['ic']}", "info", c=d["ic"], old=oldi)
-    await m.answer("✅ ثبت شد.", reply_markup=ikb([("↩️ برگردان اینفو", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    await m.answer("✅ Saved." if en else "✅ ثبت شد.", reply_markup=ikb([("↩️ Restore information" if en else "↩️ برگردان اینفو", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("blv_"))
 async def blv_t(cb: CallbackQuery):
