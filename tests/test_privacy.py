@@ -166,3 +166,25 @@ async def test_typed_cap_change_creates_undo(monkeypatch):
     assert undo.await_args.kwargs["old"] == 5
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     assert keyboard.inline_keyboard[0][0].callback_data == "undo_77"
+
+
+@pytest.mark.asyncio
+async def test_parliament_state_is_escaped_in_html(monkeypatch):
+    monkeypatch.setattr(main.db, "get_parliament_state", AsyncMock(return_value="plan <draft>"))
+    monkeypatch.setattr(main.db, "get_country", AsyncMock(return_value=["ایران", "", "", 0, 0, 0, 0, 0, 0, "Council", "", ""]))
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
+    monkeypatch.setattr(main, "cans", AsyncMock())
+    cb = SimpleNamespace(data="pp_ایران", message=SimpleNamespace(answer=AsyncMock()))
+    state = SimpleNamespace(update_data=AsyncMock())
+    await main.pp_view(cb, state)
+    text = cb.message.answer.await_args.args[0]
+    assert "plan &lt;draft&gt;" in text
+
+
+@pytest.mark.asyncio
+async def test_invalid_score_category_is_rejected(monkeypatch):
+    cb = SimpleNamespace(data="scc_invalid", answer=AsyncMock())
+    state = SimpleNamespace(update_data=AsyncMock())
+    await main.scc_t(cb, state)
+    state.update_data.assert_not_awaited()
+    cb.answer.assert_awaited_once()

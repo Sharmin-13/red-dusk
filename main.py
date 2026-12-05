@@ -223,6 +223,7 @@ async def player_menu(update):
 async def admin_menu(update):
     return ADMIN_MENUS[await language_of(update)]
 SC_CATS = [("economic","💰 اقتصادی"),("internal","🏠 داخلی"),("external","🌍 خارجی"),("security","🛡 امنیت"),("senate","🏛 سنا"),("assassination","🎯 ترور"),("battle","⚔️ نبرد")]
+SC_CATS_EN = {"economic":"💰 Economic", "internal":"🏠 Internal", "external":"🌍 Foreign", "security":"🛡 Security", "senate":"🏛 Senate", "assassination":"🎯 Assassination", "battle":"⚔️ Battle"}
 
 HELP_P = {
  "sheet": """📜 <b>برگه کشور</b>
@@ -1786,23 +1787,30 @@ async def sc_t(cb: CallbackQuery, state: FSMContext):
     c = cb.data[3:]
     await state.update_data(scc=c)
     await delmsg(cb)
-    await cb.message.answer(f"🏅 امتیازدهی به {c} — دسته را بزن:", reply_markup=ikb2([(lab, f"scc_{code}") for code,lab in SC_CATS] + [("↩️ برگشت", f"cs_{c}")]))
+    en = await language_of(cb) == "en"
+    pairs = [(SC_CATS_EN[code] if en else label, f"scc_{code}") for code, label in SC_CATS]
+    pairs.append(("↩️ Back" if en else "↩️ برگشت", f"cs_{c}"))
+    await cb.message.answer(f"🏅 {'Score' if en else 'امتیازدهی به'} {db.country_label(c, 'en') if en else c} — {'choose a category:' if en else 'دسته را بزن:'}", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("scc_"))
 async def scc_t(cb: CallbackQuery, state: FSMContext):
     code = cb.data[4:]
+    if code not in dict(SC_CATS):
+        await cb.answer("Invalid category / دسته نامعتبر", show_alert=True); return
     await state.update_data(scat=code)
-    lab = dict(SC_CATS).get(code, code)
-    await cb.message.answer(f"🏅 دسته <b>{lab}</b>\n\nعدد را بنویس:\n• عدد ساده: مجموع دسته روی همین عدد می‌رود\n• با مثبت: به مجموع اضافه می‌شود\n• با منفی: از مجموع کم می‌شود\n• با درصد: همان درصد از مجموع فعلی", parse_mode="HTML", reply_markup=ckb())
+    en = await language_of(cb) == "en"
+    label = SC_CATS_EN[code] if en else dict(SC_CATS)[code]
+    guide = "Enter a number:\n• Plain: replace category total\n• Plus: add to the total\n• Minus: subtract from the total\n• Percent: adjust by that share of the current total" if en else "عدد را بنویس:\n• عدد ساده: مجموع دسته روی همین عدد می‌رود\n• با مثبت: به مجموع اضافه می‌شود\n• با منفی: از مجموع کم می‌شود\n• با درصد: همان درصد از مجموع فعلی"
+    await cb.message.answer(f"🏅 {'Category' if en else 'دسته'} <b>{label}</b>\n\n{guide}", parse_mode="HTML", reply_markup=ckb())
     await state.set_state(A.sc); await cans(cb)
 @dp.message(A.sc)
 async def sc_do(m: Message, state: FSMContext):
     d = await state.get_data()
     c = d.get("scc",""); cat = d.get("scat","")
     if not c or not cat:
-        await m.answer("❌ ابتدا کشور و دسته را از منوی امتیازدهی انتخاب کن.", reply_markup=ak(m)); await state.clear(); return
+        await m.answer(await localized(m, "❌ ابتدا کشور و دسته را از منوی امتیازدهی انتخاب کن.", "❌ Select a country and category from the score menu first."), reply_markup=ak(m)); await state.clear(); return
     v, mode = parse_signed(m.text)
-    if v is None: await m.answer("❌ عدد معتبر بنویس.", reply_markup=ckb()); return
+    if v is None: await m.answer(await localized(m, "❌ عدد معتبر بنویس.", "❌ Enter a valid number."), reply_markup=ckb()); return
     cur = await db.get_score_cat(c, cat)
     if mode == "abs": new = int(v); delta = new - cur
     else:
@@ -1813,7 +1821,9 @@ async def sc_do(m: Message, state: FSMContext):
     await db.add_score_entry(c, f"{cat} {seq:02d}", delta)
     total = await db.score_of(c)
     eid = await db.push_undo(m.from_user.id, f"امتیاز {cat} {c}", "score", c=c, cat=cat, old=cur)
-    await m.answer(f"✅ امتیاز دسته «{cat}» برای {c} ثبت شد.\nتغییر: {delta:+,}\nمجموع دسته: {new:,}\nمجموع کشور: {total:,}\n(در برگه کشور هم نوشته شد)", reply_markup=ikb([(f"↩️ برگردان امتیاز به {cur:,}", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    text = f"✅ {SC_CATS_EN[cat]} score saved for {db.country_label(c, 'en')}.\nChange: {delta:+,}\nCategory total: {new:,}\nCountry total: {total:,}\nAlso shown on the country sheet." if en else f"✅ امتیاز دسته «{cat}» برای {c} ثبت شد.\nتغییر: {delta:+,}\nمجموع دسته: {new:,}\nمجموع کشور: {total:,}\n(در برگه کشور هم نوشته شد)"
+    await m.answer(text, reply_markup=ikb([(f"↩️ Restore score to {cur:,}" if en else f"↩️ برگردان امتیاز به {cur:,}", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("crl_"))
 async def crl_list(cb: CallbackQuery):
@@ -1833,13 +1843,19 @@ async def pp_view(cb: CallbackQuery, state: FSMContext):
     c = cb.data[3:]
     ps = await db.get_parliament_state(c)
     co = await db.get_country(c)
-    txt = (f"🏛 <b>پارلمان {c}</b>\n\nنوع: {co[9] or '—'}\nوضعیت فعلی: {ps or 'عادی'}\n\nحالت‌ها:\n• خالی: عادی\n• deadlock:N: بن‌بست حزبی\n• plan: مناطق ویژه اقتصادی\n• cooldown:N: شکنندگی ائتلاف")
-    await cb.message.answer(txt, parse_mode="HTML", reply_markup=ikb2([("✏️ تغییر وضعیت", f"ps_{c}"), ("↩️ برگشت", f"cs_{c}")]))
+    if not co:
+        await cb.answer("Unknown country / کشور نامعتبر", show_alert=True); return
+    en = await language_of(cb) == "en"
+    title = db.country_label(c, "en") if en else c
+    current = html.escape(ps or ("Normal" if en else "عادی"))
+    kind = html.escape(co[9] or "—")
+    txt = f"🏛 <b>Parliament — {title}</b>\n\nType: {kind}\nCurrent state: {current}\n\nStates:\n• Empty: normal\n• deadlock:N: party deadlock\n• plan: special economic zones\n• cooldown:N: coalition cooldown" if en else f"🏛 <b>پارلمان {title}</b>\n\nنوع: {kind}\nوضعیت فعلی: {current}\n\nحالت‌ها:\n• خالی: عادی\n• deadlock:N: بن‌بست حزبی\n• plan: مناطق ویژه اقتصادی\n• cooldown:N: شکنندگی ائتلاف"
+    await cb.message.answer(txt, parse_mode="HTML", reply_markup=ikb2([("✏️ Edit state" if en else "✏️ تغییر وضعیت", f"ps_{c}"), ("↩️ Back" if en else "↩️ برگشت", f"cs_{c}")]))
     await state.update_data(pp_c=c); await cans(cb)
 @dp.callback_query(F.data.startswith("ps_"))
 async def ps_edit(cb: CallbackQuery, state: FSMContext):
     await state.update_data(pp_c=cb.data[3:])
-    await cb.message.answer("وضعیت جدید (مثال: deadlock:3 یا plan یا cooldown:2 یا خالی):", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "وضعیت جدید (مثال: deadlock:3 یا plan یا cooldown:2 یا خالی):", "New state (for example: deadlock:3, plan, cooldown:2, or empty):"), reply_markup=ckb())
     await state.set_state(A.parl_state); await cans(cb)
 @dp.message(A.parl_state)
 async def ps_save(m: Message, state: FSMContext):
@@ -1855,7 +1871,11 @@ async def ps_save(m: Message, state: FSMContext):
     await db.set_parliament_state(c, new_state)
     await db.log_event("parliament", f"پارلمان {c} به حالت '{new_state or 'عادی'}' تغییر کرد", c, "high")
     eid = await db.push_undo(m.from_user.id, f"پارلمان {c}", "parl", c=c, old=oldps)
-    await m.answer(f"✅ وضعیت پارلمان {c} به '{new_state or 'عادی'}' تغییر کرد.", reply_markup=ikb([(f"↩️ برگردان به '{oldps or 'عادی'}'", f"undo_{eid}")]))
+    en = await language_of(m) == "en"
+    current_label = new_state or ("Normal" if en else "عادی")
+    previous_label = oldps or ("Normal" if en else "عادی")
+    text = f"✅ Parliament state for {db.country_label(c, 'en')} set to '{current_label}'." if en else f"✅ وضعیت پارلمان {c} به '{current_label}' تغییر کرد."
+    await m.answer(text, reply_markup=ikb([(f"↩️ Restore '{previous_label}'" if en else f"↩️ برگردان به '{previous_label}'", f"undo_{eid}")]))
     await state.clear()
 @dp.callback_query(F.data.startswith("rs_"))
 async def rs_t(cb: CallbackQuery, state: FSMContext):
