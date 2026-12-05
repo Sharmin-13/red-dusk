@@ -125,6 +125,13 @@ async def test_march_records_commit_together(database):
 
 
 @pytest.mark.asyncio
+async def test_building_yield_descriptions_have_english_variants(database):
+    assert "barrels of oil" in await db.building_yield_desc("ایران", "refinery", 2, "en")
+    assert "engineers" in await db.building_yield_desc("ایران", "engineer", 2, "en")
+    assert "pilot" in await db.building_yield_desc("ایران", "aviation", 2, "en")
+
+
+@pytest.mark.asyncio
 async def test_trade_settles_once_and_checks_both_balances(database):
     seller, buyer = "ایران", "عراق"
     seller_before = await db.get_state(seller)

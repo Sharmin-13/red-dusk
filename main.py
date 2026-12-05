@@ -693,13 +693,19 @@ async def bm_b(cb: CallbackQuery):
 @dp.callback_query(F.data.startswith("up_"))
 async def up_do(cb: CallbackQuery):
     c = await mycountry(cb.from_user.id)
-    ok,msg = await db.upgrade(c, cb.data[3:])
+    bt = cb.data[3:]
+    if not c or bt not in db.BTYPES and not (bt.startswith("cb") and bt[2:].isdigit()):
+        await cb.answer("Invalid building / ساختمان نامعتبر", show_alert=True); return
+    ok,msg = await db.upgrade(c, bt)
+    en = await language_of(cb) == "en"
     if ok:
-        bt = cb.data[3:]
         lv = (await db.get_builds(c)).get(bt, 0)
-        yd = await db.building_yield_desc(c, bt, lv)
-        await cb.message.answer(f"🎉 <b>ارتقا موفق</b>\n🏭 {msg}\n📈 لول جدید: {lv}\n💡 بازدهی جدید: {yd}", parse_mode="HTML", reply_markup=pk(cb))
-    else: await cb.message.answer(f"⚠️ <b>ارتقا ناموفق</b>\n{msg}", parse_mode="HTML", reply_markup=pk(cb))
+        yd = await db.building_yield_desc(c, bt, lv, "en" if en else "fa")
+        text = f"🎉 <b>Upgrade complete</b>\n🏭 {bt}\n📈 New level: {lv}\n💡 New yield: {html.escape(yd)}" if en else f"🎉 <b>ارتقا موفق</b>\n🏭 {html.escape(msg)}\n📈 لول جدید: {lv}\n💡 بازدهی جدید: {html.escape(yd)}"
+        await cb.message.answer(text, parse_mode="HTML", reply_markup=pk(cb))
+    else:
+        text = "⚠️ <b>Upgrade unavailable</b>\nCheck your resources and this building's level cap." if en else f"⚠️ <b>ارتقا ناموفق</b>\n{html.escape(msg)}"
+        await cb.message.answer(text, parse_mode="HTML", reply_markup=pk(cb))
     await cans(cb)
 @dp.callback_query(F.data=="bm_u")
 async def bm_u(cb: CallbackQuery):
@@ -1571,66 +1577,78 @@ async def inf_do(m: Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("blv_"))
 async def blv_t(cb: CallbackQuery):
     c = cb.data[4:]; b = await db.get_builds(c); co = await db.get_country(c)
+    en = await language_of(cb) == "en"
     opts = []
+    names = {"refinery":"Oil refinery", "steel":"Steel complex", "aluminum":"Aluminum works", "engineer":"Engineering school", "aviation":"Aviation academy", "bank":"Central bank"}
     for bt in ("refinery","steel","aluminum","engineer","aviation","bank"):
         mx = {"refinery":co[3],"steel":co[4],"aluminum":co[5],"engineer":5,"aviation":5,"bank":5}[bt]
-        opts.append((f"{bt}: {b.get(bt,0)}/{mx}", f"blvb_{c}_{bt}"))
+        opts.append((f"{names[bt] if en else bt}: {b.get(bt,0)}/{mx}", f"blvb_{c}_{bt}"))
     for bid,name,restype,per,cost,steel,maxlv in await db.get_custom_builds(c):
         opts.append((f"{name}: {b.get('cb'+str(bid),0)}/{maxlv}", f"blvb_{c}_cb{bid}"))
-    opts.append(("↩️ برگشت", f"cs_{c}"))
+    opts.append(("↩️ Back" if en else "↩️ برگشت", f"cs_{c}"))
     await delmsg(cb)
-    await cb.message.answer(f"🏭 <b>لول ساختمان‌های {c}</b> — کدام را تغییر دهم؟", parse_mode="HTML", reply_markup=ikb2(opts)); await cans(cb)
+    title = db.country_label(c, "en") if en else c
+    await cb.message.answer(f"🏭 <b>{'Building levels' if en else 'لول ساختمان‌های'} {title}</b> — {'select a building:' if en else 'کدام را تغییر دهم؟'}", parse_mode="HTML", reply_markup=ikb2(opts)); await cans(cb)
 @dp.callback_query(F.data.startswith("blvb_"))
 async def blvb_t(cb: CallbackQuery, state: FSMContext):
     _, c, bt = cb.data.split("_", 2)
     b = await db.get_builds(c)
     cur = b.get(bt, 0)
     await state.update_data(blv_c=c, blv_bt=bt)
-    yd = await db.building_yield_desc(c, bt, cur)
-    await cb.message.answer(f"🏭 <b>{bt}</b> در {c}\n📈 لول فعلی: <b>{cur}</b>\n💡 بازدهی فعلی: {yd}\n\n➕ / ➖ بزن، یا لول دلخواه بنویس:", parse_mode="HTML", reply_markup=ikb2([("➕ یکی بالا", f"blvp_{c}_{bt}"), ("➖ یکی پایین", f"blvm_{c}_{bt}"), ("✍️ لول دلخواه", f"blvw_{c}_{bt}"), ("↩️ برگشت", f"blv_{c}")]))
+    en = await language_of(cb) == "en"
+    yd = html.escape(await db.building_yield_desc(c, bt, cur, "en" if en else "fa"))
+    text = f"🏭 <b>{bt}</b> — {db.country_label(c, 'en') if en else c}\n📈 {'Current level' if en else 'لول فعلی'}: <b>{cur}</b>\n💡 {'Current yield' if en else 'بازدهی فعلی'}: {yd}\n\n{'Choose + / − or enter a level:' if en else '➕ / ➖ بزن، یا لول دلخواه بنویس:'}"
+    pairs = [("➕ Increase by one" if en else "➕ یکی بالا", f"blvp_{c}_{bt}"), ("➖ Decrease by one" if en else "➖ یکی پایین", f"blvm_{c}_{bt}"), ("✍️ Set level" if en else "✍️ لول دلخواه", f"blvw_{c}_{bt}"), ("↩️ Back" if en else "↩️ برگشت", f"blv_{c}")]
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb2(pairs))
     await cans(cb)
 @dp.callback_query(F.data.startswith("blvp_"))
 async def blvp_do(cb: CallbackQuery):
     _, c, bt = cb.data.split("_", 2)
     old = (await db.get_builds(c)).get(bt, 0)
     ok = await db.set_building_level(c, bt, old + 1)
+    en = await language_of(cb) == "en"
     if ok is True:
         eid = await db.push_undo(cb.from_user.id, f"لول {bt} {c}", "level", c=c, bt=bt, old=old)
-        yd = await db.building_yield_desc(c, bt, old + 1)
-        await cb.message.answer(f"🎉 <b>ارتقا موفق</b>\n🏭 {bt} {c}: لول {old} ← {old+1}\n💡 بازدهی جدید: {yd}", parse_mode="HTML", reply_markup=ikb([("↩️ برگردان به لول قبلی", f"undo_{eid}")]))
+        yd = html.escape(await db.building_yield_desc(c, bt, old + 1, "en" if en else "fa"))
+        text = f"🎉 <b>Level increased</b>\n🏭 {bt} {db.country_label(c, 'en')}: {old} → {old+1}\n💡 New yield: {yd}" if en else f"🎉 <b>ارتقا موفق</b>\n🏭 {bt} {c}: لول {old} ← {old+1}\n💡 بازدهی جدید: {yd}"
+        await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb([("↩️ Restore previous level" if en else "↩️ برگردان به لول قبلی", f"undo_{eid}")]))
     else:
-        await cb.message.answer("⚠️ <b>ارتقا ناموفق</b>\nبه سقف مجاز رسیده‌ای.", parse_mode="HTML")
+        await cb.message.answer("⚠️ <b>Cannot increase level</b>\nThe cap has been reached." if en else "⚠️ <b>ارتقا ناموفق</b>\nبه سقف مجاز رسیده‌ای.", parse_mode="HTML")
     await cans(cb)
 @dp.callback_query(F.data.startswith("blvm_"))
 async def blvm_do(cb: CallbackQuery):
     _, c, bt = cb.data.split("_", 2)
     old = (await db.get_builds(c)).get(bt, 0)
     if old <= 0:
-        await cb.message.answer("⚠️ لول از این پایین‌تر نمی‌رود (صفر است)."); await cans(cb); return
+        await cb.message.answer(await localized(cb, "⚠️ لول از این پایین‌تر نمی‌رود (صفر است).", "⚠️ The level is already zero.")); await cans(cb); return
     await db.set_building_level(c, bt, old - 1)
     eid = await db.push_undo(cb.from_user.id, f"لول {bt} {c}", "level", c=c, bt=bt, old=old)
-    yd = await db.building_yield_desc(c, bt, old - 1)
-    await cb.message.answer(f"🔻 <b>کاهش لول انجام شد</b>\n🏭 {bt} {c}: لول {old} ← {old-1}\n💡 بازدهی جدید: {yd}", parse_mode="HTML", reply_markup=ikb([("↩️ برگردان به لول قبلی", f"undo_{eid}")]))
+    en = await language_of(cb) == "en"
+    yd = html.escape(await db.building_yield_desc(c, bt, old - 1, "en" if en else "fa"))
+    text = f"🔻 <b>Level decreased</b>\n🏭 {bt} {db.country_label(c, 'en')}: {old} → {old-1}\n💡 New yield: {yd}" if en else f"🔻 <b>کاهش لول انجام شد</b>\n🏭 {bt} {c}: لول {old} ← {old-1}\n💡 بازدهی جدید: {yd}"
+    await cb.message.answer(text, parse_mode="HTML", reply_markup=ikb([("↩️ Restore previous level" if en else "↩️ برگردان به لول قبلی", f"undo_{eid}")]))
     await cans(cb)
 @dp.callback_query(F.data.startswith("blvw_"))
 async def blvw_t(cb: CallbackQuery, state: FSMContext):
     _, c, bt = cb.data.split("_", 2)
     await state.update_data(blv_c=c, blv_bt=bt)
-    await cb.message.answer("لول دلخواه را بنویس (عدد):", reply_markup=ckb())
+    await cb.message.answer(await localized(cb, "لول دلخواه را بنویس (عدد):", "Enter the desired building level (number):"), reply_markup=ckb())
     await state.set_state(A.blv_state); await cans(cb)
 @dp.message(A.blv_state)
 async def blv_save(m: Message, state: FSMContext):
     d = await state.get_data()
     c, bt = d.get("blv_c",""), d.get("blv_bt","")
     v = parse_num(m.text)
-    if v is None or v < 0: await m.answer("❌ عدد معتبر بزرگتر یا مساوی صفر.", reply_markup=ckb()); return
+    if v is None or v < 0: await m.answer(await localized(m, "❌ عدد معتبر بزرگتر یا مساوی صفر.", "❌ Enter a nonnegative whole number."), reply_markup=ckb()); return
     old = (await db.get_builds(c)).get(bt, 0)
     ok = await db.set_building_level(c, bt, v)
     if ok is True:
         eid = await db.push_undo(m.from_user.id, f"لول {bt} {c}", "level", c=c, bt=bt, old=old)
-        yd = await db.building_yield_desc(c, bt, v)
-        await m.answer(f"🎉 <b>لول تنظیم شد</b>\n🏭 {bt} {c}: لول {old} ← {v}\n💡 بازدهی جدید: {yd}", parse_mode="HTML", reply_markup=ikb([(f"↩️ برگردان به لول {old}", f"undo_{eid}")]))
-    else: await m.answer("❌ بیشتر از سقف مجاز است.", reply_markup=ak(m))
+        en = await language_of(m) == "en"
+        yd = html.escape(await db.building_yield_desc(c, bt, v, "en" if en else "fa"))
+        text = f"🎉 <b>Level set</b>\n🏭 {bt} {db.country_label(c, 'en')}: {old} → {v}\n💡 New yield: {yd}" if en else f"🎉 <b>لول تنظیم شد</b>\n🏭 {bt} {c}: لول {old} ← {v}\n💡 بازدهی جدید: {yd}"
+        await m.answer(text, parse_mode="HTML", reply_markup=ikb([(f"↩️ Restore level {old}" if en else f"↩️ برگردان به لول {old}", f"undo_{eid}")]))
+    else: await m.answer(await localized(m, "❌ بیشتر از سقف مجاز است.", "❌ Above this building's level cap."), reply_markup=ak(m))
     await state.clear()
 @dp.callback_query(F.data.startswith("cap_"))
 async def cap_t(cb: CallbackQuery, state: FSMContext):

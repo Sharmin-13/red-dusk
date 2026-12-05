@@ -1495,8 +1495,25 @@ async def del_custom_build_bid(bid):
 async def get_units_dict(c):
     async with _db() as db:
         cur = await db.execute("SELECT unit,qty FROM c_units WHERE country=?",(c,)); return {r[0]:r[1] for r in await cur.fetchall()}
-async def building_yield_desc(c, bt, lv):
+async def building_yield_desc(c, bt, lv, language="fa"):
     if lv <= 0: return "—"
+    if language == "en":
+        if bt == "refinery": return f"{lv*10000:,} barrels of oil per turn"
+        if bt == "steel": return f"{lv*10:,} tonnes of steel (uses {lv*1500:,} barrels of oil)"
+        if bt == "aluminum": return f"{lv*10:,} tonnes of aluminum (uses {lv*2500:,} barrels of oil)"
+        if bt == "aviation":
+            level = min(lv, 5)
+            capacity, pilot_level = BUILDINGS["aviation"]["levels"][level][3:5]
+            return f"Trains {capacity} level-{pilot_level} pilots per turn"
+        if bt == "bank": return BANK_BENEFITS_EN.get(lv, "—")
+        if bt == "engineer": return f"{lv*50} engineers"
+        if bt.startswith("cb"):
+            bid = int(bt[2:])
+            async with _db() as connection:
+                cursor = await connection.execute("SELECT name,restype,per_level FROM custom_builds WHERE id=?", (bid,))
+                row = await cursor.fetchone()
+            if row: return f"{row[2]*lv:,.0f} {row[1]} per turn ({row[0]})"
+        return "—"
     if bt == "refinery": return f"{lv*10000:,} بشکه نفت در هر نوبت"
     if bt == "steel": return f"{lv*10:,} تن فولاد (انرژی {lv*1500:,} بشکه)"
     if bt == "aluminum": return f"{lv*10:,} تن آلومینیوم (انرژی {lv*2500:,} بشکه)"

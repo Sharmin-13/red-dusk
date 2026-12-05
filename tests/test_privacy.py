@@ -65,6 +65,7 @@ async def test_building_menu_exposes_engineering_school(monkeypatch):
 async def test_admin_building_levels_include_engineering_school(monkeypatch):
     monkeypatch.setattr(main, "delmsg", AsyncMock())
     monkeypatch.setattr(main, "cans", AsyncMock())
+    monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
     monkeypatch.setattr(main.db, "get_builds", AsyncMock(return_value={}))
     monkeypatch.setattr(main.db, "get_country", AsyncMock(return_value=["ایران", "", "", 5, 5, 5]))
     monkeypatch.setattr(main.db, "get_custom_builds", AsyncMock(return_value=[]))

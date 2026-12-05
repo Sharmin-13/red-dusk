@@ -87,3 +87,14 @@ async def test_missile_activity_is_recorded_before_player_confirmation(monkeypat
     state = SimpleNamespace(get_data=AsyncMock(return_value={"unit": "Shahab-3", "target": "عراق", "point": "test"}), clear=AsyncMock())
     await main.mc_do(message, state)
     assert order == ["fire", "event", "answer"]
+
+
+@pytest.mark.asyncio
+async def test_unknown_building_callback_does_not_reach_upgrade(monkeypatch):
+    monkeypatch.setattr(main, "mycountry", AsyncMock(return_value="ایران"))
+    upgrade = AsyncMock()
+    monkeypatch.setattr(main.db, "upgrade", upgrade)
+    cb = callback("up_unknown")
+    await main.up_do(cb)
+    upgrade.assert_not_awaited()
+    cb.answer.assert_awaited_once()
