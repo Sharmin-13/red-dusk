@@ -7,6 +7,7 @@ import logging.handlers
 import math
 import random
 import secrets
+import sqlite3
 from decimal import Decimal, InvalidOperation
 
 from aiogram import Bot, Dispatcher, F
@@ -1253,7 +1254,11 @@ async def shop_save(m: Message, state: FSMContext):
         await m.answer("❌ این نام قبلاً وجود دارد. / This name already exists.", reply_markup=ckb())
         return
     values = (name, scope, money, steel, aluminum, 0, weekly, batch, 0, 0, category, "", description, shot_cost)
-    await db.add_custom_unit(values)
+    try:
+        await db.add_custom_unit(values)
+    except (ValueError, sqlite3.IntegrityError):
+        await m.answer("❌ آیتم نامعتبر است یا نامش قبلاً ثبت شده. / Invalid item or duplicate name.", reply_markup=ckb())
+        return
     await state.clear()
     await m.answer(
         f"✅ {html.escape(name)} ذخیره شد و هنوز غیرفعال است. / Saved and inactive.\n"

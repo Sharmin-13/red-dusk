@@ -319,6 +319,17 @@ async def test_custom_shop_item_requires_country_activation(database):
 
 
 @pytest.mark.asyncio
+async def test_custom_unit_cannot_replace_existing_name_or_use_nonfinite_cost(database):
+    valid = ("Test Scout", "ایران", 100_000, 1, 0, 0, 0, 1, 0, 0, "g", "", "Scout", 0)
+    await db.add_custom_unit(valid)
+    with pytest.raises(aiosqlite.IntegrityError):
+        await db.add_custom_unit(valid)
+    with pytest.raises(ValueError):
+        await db.add_custom_unit(("Unsafe", "ایران", float("inf"), 1, 0, 0, 0, 1, 0, 0, "g", "", "Scout", 0))
+    assert await scalar(database, "SELECT COUNT(*) FROM custom_units") == 1
+
+
+@pytest.mark.asyncio
 async def test_missile_strike_uses_missile_not_air_defense(database):
     country = "ایران"
     assert "Shahab-3" in db.SHOT_COST

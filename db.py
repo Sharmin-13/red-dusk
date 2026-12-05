@@ -1046,13 +1046,17 @@ async def add_custom_unit(v):
     if len(values) != 14:
         raise ValueError("custom unit requires 14 fields")
     name, scope, money, steel, aluminum, fuel, weekly, batch, pilot, crew, cat, utype, desc, shot_cost = values
-    if not name or cat not in CATS or batch <= 0:
+    valid_scopes = set(await all_countries()) | set(SIDE_GENERIC.values())
+    if (not isinstance(name, str) or not name or len(name.encode("utf-8")) > 45
+            or "<" in name or ">" in name or name in UNITS
+            or scope not in valid_scopes or cat not in CATS or not isinstance(batch, int)
+            or batch <= 0 or not desc or (cat == "m" and shot_cost <= 0)):
         raise ValueError("invalid custom unit")
-    if any(float(value) < 0 for value in (money, steel, aluminum, fuel, weekly, pilot, crew, shot_cost)):
-        raise ValueError("custom unit values cannot be negative")
+    if any(not math.isfinite(float(value)) or float(value) < 0 for value in (money, steel, aluminum, fuel, weekly, pilot, crew, shot_cost)):
+        raise ValueError("custom unit values must be finite and nonnegative")
     async with _db(write=True) as db:
         await db.execute(
-            "INSERT OR REPLACE INTO custom_units "
+            "INSERT INTO custom_units "
             "(name,country,money,steel,alu,fuel,weekly,batch,pilot,crew,cat,utype,desc,shot_cost) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             values,
