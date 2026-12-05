@@ -366,9 +366,11 @@ async def gate(handler, event: Update, data):
         if u and not await db.is_admin(u.id): return None
     return await handler(event, data)
 
-GUARD = ("cs_","sh_","ed_","edr_","fl_","fls_","flw_","pr_","pe_","pec_","ppl_","inf_","cap_","capb_","capv_","sd_","sn_","gc_","ag_","ev_","md_","bl_","ec_","sc_","scc_","rs_","kk_","wa_","rld_","crl_","rsc_","ab_","dl_","lg_","op_","pp_","ps_","blv_","blvb_","sec_","uq_","uqc_","uqu_","am_","undo_","undox_","blvp_","blvm_","blvw_","py_","mdf_","mdft_","agy_","agf_","shop_","shopc_","sha_","shc_","sht_")
+GUARD = ("cs_","sh_","ed_","edr_","fl_","fls_","flw_","pr_","pe_","pec_","ppl_","inf_","cap_","capb_","capv_","sd_","sn_","gc_","ag_","ev_","md_","bl_","ec_","sc_","scc_","rs_","kk_","wa_","rld_","crl_","rsc_","ab_","dl_","lg_","op_","pp_","ps_","blv_","blvb_","sec_","uq_","uqc_","uqu_","am_","undo_","undox_","blvp_","blvm_","blvw_","py_","mdf_","mdft_","agy_","agf_","shop_","shopc_","sha_","shc_","sht_","bk_econ","bk_events")
 PRIVATE_ADMIN_CALLBACKS = {"ag_l", "ev_a", "ec_t", "ec_l", "ec_q", "undo_menu"}
 PRIVATE_ADMIN_PREFIXES = ("gc_", "crl_", "lg_", "dl_", "undo_", "undox_", "sec_", "rs_", "kk_", "wa_")
+PLAYER_CALLBACKS = {"pm_sheet", "pm_barr", "pm_build", "pm_war", "pm_diplo", "bm_b", "bm_u", "wm_m", "wm_l", "dm_l", "dm_w", "dm_r", "dm_t", "dm_p", "dm_m", "sell_new", "bk_build", "bk_war", "bk_diplo"}
+PLAYER_PREFIXES = ("up_", "bcat_", "bd_", "ms_", "mu_", "mc_", "rl_", "tr_", "tfg_", "tgr_", "tc_", "tx_", "sl_", "buy_")
 @dp.update.outer_middleware()
 async def admin_guard(handler, event: Update, data):
     cb = getattr(event, "callback_query", None)
@@ -392,8 +394,20 @@ async def admin_guard(handler, event: Update, data):
             return None
     return await handler(event, data)
 
+
+@dp.update.outer_middleware()
+async def player_guard(handler, event: Update, data):
+    callback = getattr(event, "callback_query", None)
+    if callback and callback.data and (
+        callback.data in PLAYER_CALLBACKS or callback.data.startswith(PLAYER_PREFIXES)
+    ):
+        if not await mycountry(callback.from_user.id):
+            await callback.answer("🔒 ابتدا در چت خصوصی با /start ثبت‌نام کن. / Register with /start in private chat.", show_alert=True)
+            return None
+    return await handler(event, data)
+
 async def mycountry(tg):
-    u = await db.get_user(tg); return u[1] if u else None
+    u = await db.get_user(tg); return u[1] if u and not u[5] else None
 async def rm_kb(m: Message):
     """حذف کیبورد بزرگ از چت"""
     try:

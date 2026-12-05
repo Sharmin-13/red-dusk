@@ -6,172 +6,172 @@ Total registered message and callback routes: **169**.
 
 | Update | Trigger | Handler | Source line |
 | --- | --- | --- | ---: |
-| message | `Command('cancel')` | `ccancel` | 405 |
-| callback_query | `F.data == 'cancel_op'` | `ccancel2` | 408 |
-| message | `Command('start')` | `start` | 412 |
-| message | `Reg.code` | `reg` | 452 |
-| message | `Command('language')` | `language_command` | 478 |
-| callback_query | `F.data.in_({'lang_fa', 'lang_en'})` | `language_callback` | 483 |
-| callback_query | `F.data == 'pm_menu'` | `pm_menu` | 492 |
-| callback_query | `F.data == 'am_menu'` | `am_menu` | 495 |
-| callback_query | `F.data == 'pm_sheet'` | `pm_sheet` | 498 |
-| callback_query | `F.data == 'pm_barr'` | `pm_barr` | 504 |
-| callback_query | `F.data == 'pm_build'` | `pm_build` | 509 |
-| callback_query | `F.data == 'pm_war'` | `pm_war` | 515 |
-| callback_query | `F.data == 'pm_diplo'` | `pm_diplo` | 521 |
-| callback_query | `F.data == 'pm_help'` | `pm_help` | 528 |
-| callback_query | `F.data == 'am_game'` | `am_game` | 537 |
-| callback_query | `F.data == 'am_countries'` | `am_countries` | 544 |
-| callback_query | `F.data == 'am_events'` | `am_events` | 549 |
-| callback_query | `F.data == 'am_econ'` | `am_econ` | 555 |
-| callback_query | `F.data == 'am_sec'` | `am_sec` | 561 |
-| callback_query | `F.data == 'am_help'` | `am_help` | 567 |
-| message | `F.text == 'پنل ادمین'` | `apanel_kb` | 578 |
-| message | `Command('ping')` | `ping_cmd` | 585 |
-| message | `Command('help')` | `helpm` | 594 |
-| message | `F.text == '❓ راهنما'` | `helpm` | 594 |
-| message | `Command('mediacheck')` | `mediacheck_cmd` | 607 |
-| callback_query | `F.data.startswith('help_')` | `help_s` | 644 |
-| message | `F.text == '📜 برگه کشور'` | `psheet` | 654 |
-| message | `F.text == '🪖 پادگان'` | `pbarracks` | 662 |
-| message | `F.text == '🏭 ساخت و ارتقا'` | `pbuild` | 668 |
-| callback_query | `F.data == 'bm_b'` | `bm_b` | 672 |
-| callback_query | `F.data.startswith('up_')` | `up_do` | 694 |
-| callback_query | `F.data == 'bm_u'` | `bm_u` | 711 |
-| callback_query | `F.data.startswith('bcat_')` | `bcat` | 718 |
-| callback_query | `F.data.startswith('bd_')` | `bd_do` | 737 |
-| callback_query | `F.data == 'wm_m'` | `wm_m` | 751 |
-| callback_query | `F.data.startswith('ms_')` | `ms_t` | 758 |
-| callback_query | `F.data.startswith('mu_')` | `mu_t` | 771 |
-| message | `P.missile_point` | `mp_do` | 776 |
-| message | `P.missile_count` | `mc_do` | 784 |
-| callback_query | `F.data == 'wm_l'` | `wm_l` | 816 |
-| callback_query | `F.data.startswith('mc_')` | `mc_t` | 824 |
-| message | `P.march_src` | `march_src` | 836 |
-| message | `P.march_dst` | `march_dst` | 843 |
-| message | `P.march_hr` | `march_hr` | 850 |
-| message | `P.march_forces` | `march_forces` | 858 |
-| message | `F.text == '🤝 دیپلماسی'` | `pdiplo` | 902 |
-| callback_query | `F.data == 'dm_l'` | `dm_l` | 908 |
-| callback_query | `F.data == 'dm_w'` | `dm_w` | 912 |
-| message | `P.tweet` | `tweet_do` | 918 |
-| callback_query | `F.data == 'dm_r'` | `dm_r` | 942 |
-| callback_query | `F.data.startswith('rl_')` | `rl_pick` | 947 |
-| message | `P.add_role` | `role_do` | 951 |
-| callback_query | `F.data == 'dm_t'` | `dm_t` | 965 |
-| callback_query | `F.data.startswith('tr_')` | `tr_t` | 972 |
-| callback_query | `F.data.startswith('tfg_')` | `tfg_t` | 978 |
-| message | `P.tga` | `tga_do` | 982 |
-| callback_query | `F.data.startswith('tgr_')` | `tgr_t` | 991 |
-| message | `P.tga2` | `tga2_do` | 995 |
-| callback_query | `F.data == 'dm_p'` | `dm_p` | 1004 |
-| callback_query | `F.data.startswith('tc_')` | `tc_do` | 1020 |
-| callback_query | `F.data.startswith('tx_')` | `tx_do` | 1055 |
-| callback_query | `F.data == 'dm_m'` | `dm_m` | 1060 |
-| callback_query | `F.data == 'sell_new'` | `sell_new` | 1067 |
-| callback_query | `F.data.startswith('sl_')` | `sl_t` | 1079 |
-| message | `P.lq` | `lq_do` | 1084 |
-| callback_query | `F.data.startswith('buy_')` | `buy_do` | 1093 |
-| message | `F.text == '🎮 مدیریت بازی'` | `agame` | 1099 |
-| callback_query | `F.data == 'ag_c'` | `ag_c` | 1107 |
-| callback_query | `F.data.startswith('gc_')` | `gc_do` | 1112 |
-| callback_query | `F.data == 'ag_l'` | `ag_l` | 1121 |
-| callback_query | `F.data == 'ag_y'` | `ag_y` | 1130 |
-| callback_query | `F.data == 'agy_yes'` | `agy_yes` | 1137 |
-| callback_query | `F.data == 'ag_f'` | `ag_f` | 1145 |
-| callback_query | `F.data == 'agf_yes'` | `agf_yes` | 1151 |
-| callback_query | `F.data == 'ag_t'` | `ag_t` | 1157 |
-| callback_query | `F.data == 'op_set'` | `op_set` | 1163 |
-| message | `A.opec_price` | `op_price` | 1168 |
-| callback_query | `F.data == 'shop_menu'` | `shop_menu` | 1181 |
-| callback_query | `F.data == 'sha_new'` | `shop_new` | 1199 |
-| message | `A.shop_item` | `shop_save` | 1216 |
-| callback_query | `F.data == 'shop_countries'` | `shop_countries` | 1252 |
-| callback_query | `F.data.startswith('shopc_')` | `shop_country` | 1260 |
-| callback_query | `F.data.startswith('sht_')` | `shop_toggle` | 1285 |
-| message | `F.text == '📋 کشورها'` | `acountries` | 1314 |
-| callback_query | `F.data.startswith('cs_')` | `cs_menu` | 1318 |
-| callback_query | `F.data.startswith('py_')` | `py_t` | 1336 |
-| callback_query | `F.data.startswith('sh_')` | `sh_do` | 1343 |
-| callback_query | `F.data.startswith('ed_')` | `ed_t` | 1347 |
-| callback_query | `F.data.startswith('edr_')` | `edr_t` | 1359 |
-| message | `A.eval_` | `eval_do` | 1366 |
-| callback_query | `F.data.startswith('fl_')` | `fl_t` | 1386 |
-| callback_query | `F.data.startswith('fls_')` | `fls_do` | 1406 |
-| callback_query | `F.data.startswith('flw_')` | `flw_do` | 1414 |
-| callback_query | `F.data.startswith('pr_')` | `pr_t` | 1422 |
-| message | `A.pr` | `pr_do` | 1427 |
-| callback_query | `F.data.startswith('pe_')` | `pe_t` | 1440 |
-| callback_query | `F.data.startswith('pec_')` | `pec_t` | 1451 |
-| callback_query | `F.data.startswith('ppl_')` | `ppl_t` | 1461 |
-| message | `A.pe` | `pe_do` | 1469 |
-| callback_query | `F.data.startswith('uq_')` | `uq_t` | 1502 |
-| callback_query | `F.data.startswith('uqc_')` | `uqc_t` | 1512 |
-| callback_query | `F.data.startswith('uqu_')` | `uqu_t` | 1529 |
-| message | `A.ue_state` | `ue_save` | 1540 |
-| callback_query | `F.data.startswith('inf_')` | `inf_t` | 1561 |
-| message | `A.inf` | `inf_do` | 1566 |
-| callback_query | `F.data.startswith('blv_')` | `blv_t` | 1578 |
-| callback_query | `F.data.startswith('blvb_')` | `blvb_t` | 1593 |
-| callback_query | `F.data.startswith('blvp_')` | `blvp_do` | 1605 |
-| callback_query | `F.data.startswith('blvm_')` | `blvm_do` | 1619 |
-| callback_query | `F.data.startswith('blvw_')` | `blvw_t` | 1632 |
-| message | `A.blv_state` | `blv_save` | 1638 |
-| callback_query | `F.data.startswith('cap_')` | `cap_t` | 1654 |
-| callback_query | `F.data.startswith('capb_')` | `capb_t` | 1660 |
-| callback_query | `F.data.startswith('capv_')` | `capv_do` | 1668 |
-| message | `A.cap` | `cap_do` | 1679 |
-| callback_query | `F.data.startswith('sd_')` | `sd_t` | 1685 |
-| callback_query | `F.data.startswith('sn_')` | `sn_do` | 1690 |
-| callback_query | `F.data.startswith('ab_')` | `ab_t` | 1694 |
-| message | `A.ab_name` | `ab_name` | 1699 |
-| message | `A.ab_restype` | `ab_restype` | 1707 |
-| message | `A.ab_per` | `ab_per` | 1713 |
-| message | `A.ab_cost` | `ab_cost` | 1720 |
-| message | `A.ab_max` | `ab_max` | 1727 |
-| callback_query | `F.data.startswith('sc_')` | `sc_t` | 1736 |
-| callback_query | `F.data.startswith('scc_')` | `scc_t` | 1743 |
-| message | `A.sc` | `sc_do` | 1750 |
-| callback_query | `F.data.startswith('crl_')` | `crl_list` | 1770 |
-| callback_query | `F.data.startswith('rld_')` | `rl_del` | 1779 |
-| callback_query | `F.data.startswith('pp_')` | `pp_view` | 1783 |
-| callback_query | `F.data.startswith('ps_')` | `ps_edit` | 1791 |
-| message | `A.parl_state` | `ps_save` | 1796 |
-| callback_query | `F.data.startswith('rs_')` | `rs_t` | 1812 |
-| message | `A.reset_confirm` | `rs_do` | 1817 |
-| callback_query | `F.data.startswith('kk_')` | `kk_t` | 1824 |
-| message | `A.kick_confirm` | `kk_do` | 1829 |
-| message | `F.text == '⚔️ رویدادها و رسانه'` | `aevents` | 1837 |
-| callback_query | `F.data == 'ev_m'` | `ev_m` | 1842 |
-| callback_query | `F.data == 'md_md_custom'` | `md_ck` | 1846 |
-| message | `A.mkey` | `mkey_do` | 1850 |
-| callback_query | `F.data.startswith('md_')` | `md_t` | 1857 |
-| message | `A.media` | `media_do` | 1862 |
-| callback_query | `F.data == 'ev_b'` | `ev_b` | 1871 |
-| callback_query | `F.data.startswith('bl_')` | `bl_do` | 1875 |
-| callback_query | `F.data == 'ev_a'` | `ev_a` | 1881 |
-| message | `F.text == '📊 اقتصاد و امتیاز'` | `aecon` | 1891 |
-| callback_query | `F.data == 'ec_s'` | `ec_s` | 1897 |
-| callback_query | `F.data == 'ec_b'` | `ec_b` | 1901 |
-| callback_query | `F.data == 'ec_t'` | `ec_t` | 1913 |
-| callback_query | `F.data == 'ec_l'` | `ec_l` | 1918 |
-| callback_query | `F.data.startswith('lg_')` | `lg_do` | 1923 |
-| callback_query | `F.data.startswith('dl_')` | `dl_do` | 1933 |
-| callback_query | `F.data == 'ec_q'` | `ec_q` | 1937 |
-| message | `A.slog` | `slog_do` | 1941 |
-| message | `F.text == '🔐 امنیت و ریست'` | `asecurity` | 1952 |
-| callback_query | `F.data == 'sec_rs'` | `sec_rs` | 1957 |
-| callback_query | `F.data == 'sec_kk'` | `sec_kk` | 1961 |
-| callback_query | `F.data == 'sec_wa'` | `sec_wa` | 1965 |
-| message | `A.wipe_confirm` | `wa_do` | 1969 |
-| callback_query | `F.data == 'undo_menu'` | `undo_menu` | 1977 |
-| callback_query | `F.data.startswith('undox_')` | `undox_do` | 1983 |
-| callback_query | `F.data.startswith('undo_')` | `undo_do` | 2031 |
-| callback_query | `F.data == 'bk_build'` | `bk_build` | 2047 |
-| callback_query | `F.data == 'bk_war'` | `bk_war` | 2050 |
-| callback_query | `F.data == 'bk_diplo'` | `bk_diplo` | 2053 |
-| callback_query | `F.data == 'bk_econ'` | `bk_econ` | 2056 |
-| callback_query | `F.data == 'bk_events'` | `bk_events` | 2059 |
-| callback_query | `F.data.startswith('mdf_')` | `mdf_t` | 2063 |
-| callback_query | `F.data.startswith('mdft_')` | `mdft_t` | 2079 |
-| message | `A.modif_pct` | `mdf_save` | 2087 |
+| message | `Command('cancel')` | `ccancel` | 419 |
+| callback_query | `F.data == 'cancel_op'` | `ccancel2` | 422 |
+| message | `Command('start')` | `start` | 426 |
+| message | `Reg.code` | `reg` | 466 |
+| message | `Command('language')` | `language_command` | 492 |
+| callback_query | `F.data.in_({'lang_fa', 'lang_en'})` | `language_callback` | 497 |
+| callback_query | `F.data == 'pm_menu'` | `pm_menu` | 506 |
+| callback_query | `F.data == 'am_menu'` | `am_menu` | 509 |
+| callback_query | `F.data == 'pm_sheet'` | `pm_sheet` | 512 |
+| callback_query | `F.data == 'pm_barr'` | `pm_barr` | 518 |
+| callback_query | `F.data == 'pm_build'` | `pm_build` | 523 |
+| callback_query | `F.data == 'pm_war'` | `pm_war` | 529 |
+| callback_query | `F.data == 'pm_diplo'` | `pm_diplo` | 535 |
+| callback_query | `F.data == 'pm_help'` | `pm_help` | 542 |
+| callback_query | `F.data == 'am_game'` | `am_game` | 551 |
+| callback_query | `F.data == 'am_countries'` | `am_countries` | 558 |
+| callback_query | `F.data == 'am_events'` | `am_events` | 563 |
+| callback_query | `F.data == 'am_econ'` | `am_econ` | 569 |
+| callback_query | `F.data == 'am_sec'` | `am_sec` | 575 |
+| callback_query | `F.data == 'am_help'` | `am_help` | 581 |
+| message | `F.text == 'پنل ادمین'` | `apanel_kb` | 592 |
+| message | `Command('ping')` | `ping_cmd` | 599 |
+| message | `Command('help')` | `helpm` | 608 |
+| message | `F.text == '❓ راهنما'` | `helpm` | 608 |
+| message | `Command('mediacheck')` | `mediacheck_cmd` | 621 |
+| callback_query | `F.data.startswith('help_')` | `help_s` | 658 |
+| message | `F.text == '📜 برگه کشور'` | `psheet` | 668 |
+| message | `F.text == '🪖 پادگان'` | `pbarracks` | 676 |
+| message | `F.text == '🏭 ساخت و ارتقا'` | `pbuild` | 682 |
+| callback_query | `F.data == 'bm_b'` | `bm_b` | 686 |
+| callback_query | `F.data.startswith('up_')` | `up_do` | 708 |
+| callback_query | `F.data == 'bm_u'` | `bm_u` | 725 |
+| callback_query | `F.data.startswith('bcat_')` | `bcat` | 732 |
+| callback_query | `F.data.startswith('bd_')` | `bd_do` | 751 |
+| callback_query | `F.data == 'wm_m'` | `wm_m` | 765 |
+| callback_query | `F.data.startswith('ms_')` | `ms_t` | 772 |
+| callback_query | `F.data.startswith('mu_')` | `mu_t` | 785 |
+| message | `P.missile_point` | `mp_do` | 790 |
+| message | `P.missile_count` | `mc_do` | 798 |
+| callback_query | `F.data == 'wm_l'` | `wm_l` | 830 |
+| callback_query | `F.data.startswith('mc_')` | `mc_t` | 838 |
+| message | `P.march_src` | `march_src` | 850 |
+| message | `P.march_dst` | `march_dst` | 857 |
+| message | `P.march_hr` | `march_hr` | 864 |
+| message | `P.march_forces` | `march_forces` | 872 |
+| message | `F.text == '🤝 دیپلماسی'` | `pdiplo` | 916 |
+| callback_query | `F.data == 'dm_l'` | `dm_l` | 922 |
+| callback_query | `F.data == 'dm_w'` | `dm_w` | 926 |
+| message | `P.tweet` | `tweet_do` | 932 |
+| callback_query | `F.data == 'dm_r'` | `dm_r` | 956 |
+| callback_query | `F.data.startswith('rl_')` | `rl_pick` | 961 |
+| message | `P.add_role` | `role_do` | 965 |
+| callback_query | `F.data == 'dm_t'` | `dm_t` | 979 |
+| callback_query | `F.data.startswith('tr_')` | `tr_t` | 986 |
+| callback_query | `F.data.startswith('tfg_')` | `tfg_t` | 992 |
+| message | `P.tga` | `tga_do` | 996 |
+| callback_query | `F.data.startswith('tgr_')` | `tgr_t` | 1005 |
+| message | `P.tga2` | `tga2_do` | 1009 |
+| callback_query | `F.data == 'dm_p'` | `dm_p` | 1018 |
+| callback_query | `F.data.startswith('tc_')` | `tc_do` | 1034 |
+| callback_query | `F.data.startswith('tx_')` | `tx_do` | 1069 |
+| callback_query | `F.data == 'dm_m'` | `dm_m` | 1074 |
+| callback_query | `F.data == 'sell_new'` | `sell_new` | 1081 |
+| callback_query | `F.data.startswith('sl_')` | `sl_t` | 1093 |
+| message | `P.lq` | `lq_do` | 1098 |
+| callback_query | `F.data.startswith('buy_')` | `buy_do` | 1107 |
+| message | `F.text == '🎮 مدیریت بازی'` | `agame` | 1113 |
+| callback_query | `F.data == 'ag_c'` | `ag_c` | 1121 |
+| callback_query | `F.data.startswith('gc_')` | `gc_do` | 1126 |
+| callback_query | `F.data == 'ag_l'` | `ag_l` | 1135 |
+| callback_query | `F.data == 'ag_y'` | `ag_y` | 1144 |
+| callback_query | `F.data == 'agy_yes'` | `agy_yes` | 1151 |
+| callback_query | `F.data == 'ag_f'` | `ag_f` | 1159 |
+| callback_query | `F.data == 'agf_yes'` | `agf_yes` | 1165 |
+| callback_query | `F.data == 'ag_t'` | `ag_t` | 1171 |
+| callback_query | `F.data == 'op_set'` | `op_set` | 1177 |
+| message | `A.opec_price` | `op_price` | 1182 |
+| callback_query | `F.data == 'shop_menu'` | `shop_menu` | 1195 |
+| callback_query | `F.data == 'sha_new'` | `shop_new` | 1213 |
+| message | `A.shop_item` | `shop_save` | 1230 |
+| callback_query | `F.data == 'shop_countries'` | `shop_countries` | 1266 |
+| callback_query | `F.data.startswith('shopc_')` | `shop_country` | 1274 |
+| callback_query | `F.data.startswith('sht_')` | `shop_toggle` | 1299 |
+| message | `F.text == '📋 کشورها'` | `acountries` | 1328 |
+| callback_query | `F.data.startswith('cs_')` | `cs_menu` | 1332 |
+| callback_query | `F.data.startswith('py_')` | `py_t` | 1350 |
+| callback_query | `F.data.startswith('sh_')` | `sh_do` | 1357 |
+| callback_query | `F.data.startswith('ed_')` | `ed_t` | 1361 |
+| callback_query | `F.data.startswith('edr_')` | `edr_t` | 1373 |
+| message | `A.eval_` | `eval_do` | 1380 |
+| callback_query | `F.data.startswith('fl_')` | `fl_t` | 1400 |
+| callback_query | `F.data.startswith('fls_')` | `fls_do` | 1420 |
+| callback_query | `F.data.startswith('flw_')` | `flw_do` | 1428 |
+| callback_query | `F.data.startswith('pr_')` | `pr_t` | 1436 |
+| message | `A.pr` | `pr_do` | 1441 |
+| callback_query | `F.data.startswith('pe_')` | `pe_t` | 1454 |
+| callback_query | `F.data.startswith('pec_')` | `pec_t` | 1465 |
+| callback_query | `F.data.startswith('ppl_')` | `ppl_t` | 1475 |
+| message | `A.pe` | `pe_do` | 1483 |
+| callback_query | `F.data.startswith('uq_')` | `uq_t` | 1516 |
+| callback_query | `F.data.startswith('uqc_')` | `uqc_t` | 1526 |
+| callback_query | `F.data.startswith('uqu_')` | `uqu_t` | 1543 |
+| message | `A.ue_state` | `ue_save` | 1554 |
+| callback_query | `F.data.startswith('inf_')` | `inf_t` | 1575 |
+| message | `A.inf` | `inf_do` | 1580 |
+| callback_query | `F.data.startswith('blv_')` | `blv_t` | 1592 |
+| callback_query | `F.data.startswith('blvb_')` | `blvb_t` | 1607 |
+| callback_query | `F.data.startswith('blvp_')` | `blvp_do` | 1619 |
+| callback_query | `F.data.startswith('blvm_')` | `blvm_do` | 1633 |
+| callback_query | `F.data.startswith('blvw_')` | `blvw_t` | 1646 |
+| message | `A.blv_state` | `blv_save` | 1652 |
+| callback_query | `F.data.startswith('cap_')` | `cap_t` | 1668 |
+| callback_query | `F.data.startswith('capb_')` | `capb_t` | 1674 |
+| callback_query | `F.data.startswith('capv_')` | `capv_do` | 1682 |
+| message | `A.cap` | `cap_do` | 1693 |
+| callback_query | `F.data.startswith('sd_')` | `sd_t` | 1699 |
+| callback_query | `F.data.startswith('sn_')` | `sn_do` | 1704 |
+| callback_query | `F.data.startswith('ab_')` | `ab_t` | 1708 |
+| message | `A.ab_name` | `ab_name` | 1713 |
+| message | `A.ab_restype` | `ab_restype` | 1721 |
+| message | `A.ab_per` | `ab_per` | 1727 |
+| message | `A.ab_cost` | `ab_cost` | 1734 |
+| message | `A.ab_max` | `ab_max` | 1741 |
+| callback_query | `F.data.startswith('sc_')` | `sc_t` | 1750 |
+| callback_query | `F.data.startswith('scc_')` | `scc_t` | 1757 |
+| message | `A.sc` | `sc_do` | 1764 |
+| callback_query | `F.data.startswith('crl_')` | `crl_list` | 1784 |
+| callback_query | `F.data.startswith('rld_')` | `rl_del` | 1793 |
+| callback_query | `F.data.startswith('pp_')` | `pp_view` | 1797 |
+| callback_query | `F.data.startswith('ps_')` | `ps_edit` | 1805 |
+| message | `A.parl_state` | `ps_save` | 1810 |
+| callback_query | `F.data.startswith('rs_')` | `rs_t` | 1826 |
+| message | `A.reset_confirm` | `rs_do` | 1831 |
+| callback_query | `F.data.startswith('kk_')` | `kk_t` | 1838 |
+| message | `A.kick_confirm` | `kk_do` | 1843 |
+| message | `F.text == '⚔️ رویدادها و رسانه'` | `aevents` | 1851 |
+| callback_query | `F.data == 'ev_m'` | `ev_m` | 1856 |
+| callback_query | `F.data == 'md_md_custom'` | `md_ck` | 1860 |
+| message | `A.mkey` | `mkey_do` | 1864 |
+| callback_query | `F.data.startswith('md_')` | `md_t` | 1871 |
+| message | `A.media` | `media_do` | 1876 |
+| callback_query | `F.data == 'ev_b'` | `ev_b` | 1885 |
+| callback_query | `F.data.startswith('bl_')` | `bl_do` | 1889 |
+| callback_query | `F.data == 'ev_a'` | `ev_a` | 1895 |
+| message | `F.text == '📊 اقتصاد و امتیاز'` | `aecon` | 1905 |
+| callback_query | `F.data == 'ec_s'` | `ec_s` | 1911 |
+| callback_query | `F.data == 'ec_b'` | `ec_b` | 1915 |
+| callback_query | `F.data == 'ec_t'` | `ec_t` | 1927 |
+| callback_query | `F.data == 'ec_l'` | `ec_l` | 1932 |
+| callback_query | `F.data.startswith('lg_')` | `lg_do` | 1937 |
+| callback_query | `F.data.startswith('dl_')` | `dl_do` | 1947 |
+| callback_query | `F.data == 'ec_q'` | `ec_q` | 1951 |
+| message | `A.slog` | `slog_do` | 1955 |
+| message | `F.text == '🔐 امنیت و ریست'` | `asecurity` | 1966 |
+| callback_query | `F.data == 'sec_rs'` | `sec_rs` | 1971 |
+| callback_query | `F.data == 'sec_kk'` | `sec_kk` | 1975 |
+| callback_query | `F.data == 'sec_wa'` | `sec_wa` | 1979 |
+| message | `A.wipe_confirm` | `wa_do` | 1983 |
+| callback_query | `F.data == 'undo_menu'` | `undo_menu` | 1991 |
+| callback_query | `F.data.startswith('undox_')` | `undox_do` | 1997 |
+| callback_query | `F.data.startswith('undo_')` | `undo_do` | 2045 |
+| callback_query | `F.data == 'bk_build'` | `bk_build` | 2061 |
+| callback_query | `F.data == 'bk_war'` | `bk_war` | 2064 |
+| callback_query | `F.data == 'bk_diplo'` | `bk_diplo` | 2067 |
+| callback_query | `F.data == 'bk_econ'` | `bk_econ` | 2070 |
+| callback_query | `F.data == 'bk_events'` | `bk_events` | 2073 |
+| callback_query | `F.data.startswith('mdf_')` | `mdf_t` | 2077 |
+| callback_query | `F.data.startswith('mdft_')` | `mdft_t` | 2093 |
+| message | `A.modif_pct` | `mdf_save` | 2101 |

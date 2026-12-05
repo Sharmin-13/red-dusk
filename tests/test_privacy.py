@@ -61,6 +61,34 @@ async def test_destructive_admin_actions_require_private_chat(monkeypatch, actio
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["bk_econ", "bk_events"])
+async def test_admin_back_navigation_rejects_non_admin(monkeypatch, action):
+    monkeypatch.setattr(main.db, "is_admin", AsyncMock(return_value=False))
+    callback = SimpleNamespace(data=action, from_user=SimpleNamespace(id=42), answer=AsyncMock())
+    handler = AsyncMock()
+    await main.admin_guard(handler, SimpleNamespace(callback_query=callback, message=None), {})
+    handler.assert_not_awaited()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["dm_t", "tr_ایران", "tc_1", "buy_1"])
+async def test_player_actions_require_a_country(monkeypatch, action):
+    monkeypatch.setattr(main, "mycountry", AsyncMock(return_value=None))
+    callback = SimpleNamespace(data=action, from_user=SimpleNamespace(id=42), answer=AsyncMock())
+    handler = AsyncMock()
+    await main.player_guard(handler, SimpleNamespace(callback_query=callback), {})
+    handler.assert_not_awaited()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_blocked_player_has_no_active_country(monkeypatch):
+    monkeypatch.setattr(main.db, "get_user", AsyncMock(return_value=(0, "ایران", "", "", 1, 1)))
+    assert await main.mycountry(42) is None
+
+
+@pytest.mark.asyncio
 async def test_building_menu_exposes_engineering_school(monkeypatch):
     monkeypatch.setattr(main, "mycountry", AsyncMock(return_value="ایران"))
     monkeypatch.setattr(main, "language_of", AsyncMock(return_value="en"))
